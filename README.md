@@ -2,12 +2,12 @@
 
 **Tagline:** *What the model never sees.* · *Hidden by default. Shared by choice.*
 
-All-round **privacy layer for AI** (chat, work, sensitive topics — not a “.env tool”).
+**Not another AI chat wrapper.** Kryptos protects prompts **inside the tools you already use** (ChatGPT, Claude, Gemini web) via a browser extension, plus an optional dashboard for ciphers / vault / Midnight.
 
-1. **Ciphers** — you define privacy (Everyday, Work, Sensitive, Custom…)
-2. **Protected chat** — conceal on-device → **real** LLM (Groq / Gemini free)
-3. **Vault** — private memory across sessions
-4. **Seals** — proof a privacy profile was applied (local always; Midnight optional)
+1. **Browser extension** — redact secrets/PII on ChatGPT, Claude, Gemini before send (no API key)
+2. **Ciphers** — privacy profiles (dashboard)
+3. **Vault / Seals** — private memory + optional Midnight proofs
+4. **Dev chat** — only for testing host API keys (not the product surface)
 
 ---
 
@@ -49,7 +49,20 @@ Early hackathon sample used a `.env` prompt. The product is **all-round AI priva
 
 ---
 
-## Quick start
+## Quick start — extension (real product)
+
+```bash
+# optional icons
+node extension/icons/make-icons.mjs
+```
+
+1. Chrome → `chrome://extensions` → Developer mode → **Load unpacked** → `kryptos/extension`
+2. Open chatgpt.com / claude.ai / gemini.google.com
+3. Paste sensitive text → Enter (or click the green **Kryptos** badge)
+
+See [extension/README.md](extension/README.md).
+
+## Optional dashboard
 
 ```bash
 cd kryptos
@@ -57,9 +70,7 @@ npm install
 npm run dev
 ```
 
-1. **Settings** → free [Groq](https://console.groq.com/keys) or [Gemini](https://aistudio.google.com/apikey) key  
-2. **Protected chat** → send the sample (client/PII style)  
-3. **Ciphers** → tune for your life, not just code  
+Host API keys live in `.env` (server-only) for the optional test chat. Prefer `LLM_PROVIDER=xai` or `groq` — Gemini free tier 429s easily.
 
 ---
 

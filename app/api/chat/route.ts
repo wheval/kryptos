@@ -8,7 +8,6 @@ type Body = {
   messages: { role: "system" | "user" | "assistant"; content: string }[];
   provider?: Provider;
   model?: string;
-  /** Optional guest override — server .env is preferred for hackathon */
   apiKey?: string;
 };
 
@@ -19,16 +18,20 @@ function envKey(provider: Provider): string | undefined {
   return undefined;
 }
 
-/** Prefer server env (host key). Client key only if env missing. */
 function resolveKey(provider: Provider, clientKey?: string): string | undefined {
+  // Host .env always preferred for hackathon
   return envKey(provider) || clientKey?.trim() || undefined;
 }
 
 function defaultProvider(): Provider {
   const pref = (process.env.LLM_PROVIDER || "xai").toLowerCase() as Provider;
-  if (pref === "xai" || pref === "groq" || pref === "gemini") {
-    if (envKey(pref)) return pref;
+  if (
+    (pref === "xai" || pref === "groq" || pref === "gemini") &&
+    envKey(pref)
+  ) {
+    return pref;
   }
+  // Prefer non-Gemini free tiers first — Gemini free RPM is very tight
   if (envKey("xai")) return "xai";
   if (envKey("groq")) return "groq";
   if (envKey("gemini")) return "gemini";
@@ -42,7 +45,8 @@ function defaultModel(provider: Provider): string {
   if (provider === "groq") {
     return process.env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile";
   }
-  return process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
+  // Stable free-tier friendly model (2.0-flash often hits stricter quotas)
+  return process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash-lite";
 }
 
 function serverStatus() {
@@ -56,7 +60,6 @@ function serverStatus() {
   };
 }
 
-/** Lightweight status — never returns secret values */
 export async function GET() {
   return NextResponse.json(serverStatus());
 }
@@ -75,11 +78,12 @@ export async function POST(req: NextRequest) {
   }
 
   let provider: Provider =
-    body.provider === "xai" || body.provider === "groq" || body.provider === "gemini"
+    body.provider === "xai" ||
+    body.provider === "groq" ||
+    body.provider === "gemini"
       ? body.provider
       : defaultProvider();
 
-  // If requested provider has no key, fall back to any configured host key
   if (!resolveKey(provider, body.apiKey)) {
     provider = defaultProvider();
   }
@@ -89,7 +93,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "No host API key. Set XAI_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY in the project .env and restart the server.",
+          "No host API key. Set XAI_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY in .env and restart.",
       },
       { status: 401 },
     );
@@ -116,12 +120,26 @@ export async function POST(req: NextRequest) {
     } else {
       content = await callGemini(apiKey, model, messages);
     }
-    return NextResponse.json({ content, provider, usedHostKey: Boolean(envKey(provider)) });
+    return NextResponse.json({
+      content,
+      provider,
+      model,
+      usedHostKey: Boolean(envKey(provider)),
+    });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    const status = /429|rate|quota|RESOURCE_EXHAUSTED/i.test(msg) ? 429 : 502;
     return NextResponse.json(
-      { error: msg.replace(/Bearer\s+\S+/gi, "Bearer [redacted]") },
-      { status: 502 },
+      {
+        error: msg.replace(/Bearer\s+\S+/gi, "Bearer [redacted]"),
+        provider,
+        model,
+        hint:
+          status === 429
+            ? "Gemini free tier limits are per-minute AND per-day, and AI Studio 'requests' often only count web chat — not all API generateContent calls. Switch LLM_PROVIDER=xai or groq, or wait 60s and use gemini-2.0-flash-lite."
+            : undefined,
+      },
+      { status },
     );
   }
 }
@@ -143,7 +161,7 @@ async function callOpenAiCompat(
   if (!res.ok) {
     const t = await res.text();
     throw new Error(
-      `${url.includes("x.ai") ? "xAI" : "Groq"} ${res.status}: ${t.slice(0, 200)}`,
+      `${url.includes("x.ai") ? "xAI" : "Groq"} ${res.status}: ${t.slice(0, 280)}`,
     );
   }
   const data = (await res.json()) as {
@@ -157,34 +175,56 @@ async function callGemini(
   model: string,
   messages: Body["messages"],
 ): Promise<string> {
+  // Flatten system into first user turn if needed — some free models are picky
   const system = messages
     .filter((m) => m.role === "system")
     .map((m) => m.content)
-    .join("\n");
-  const contents = messages
-    .filter((m) => m.role !== "system")
-    .map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    }));
+    .join("\n")
+    .trim();
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const turns = messages.filter((m) => m.role !== "system");
+  const contents = turns.map((m, i) => {
+    let text = m.content;
+    if (i === 0 && system && m.role === "user") {
+      text = `${system}\n\n---\n\n${m.content}`;
+    }
+    return {
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text }],
+    };
+  });
+
+  // Prefer header key (not query) — cleaner logs and fewer proxy issues
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: system ? { parts: [{ text: system }] } : undefined,
-      contents,
-    }),
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({ contents }),
   });
+
+  const raw = await res.text();
   if (!res.ok) {
-    const t = await res.text();
-    throw new Error(`Gemini ${res.status}: ${t.slice(0, 200)}`);
+    // Surface Gemini error body (quota type is in JSON)
+    let detail = raw.slice(0, 400);
+    try {
+      const j = JSON.parse(raw) as {
+        error?: { message?: string; status?: string };
+      };
+      detail = j.error?.message || j.error?.status || detail;
+    } catch {
+      /* keep text */
+    }
+    throw new Error(`Gemini ${res.status}: ${detail}`);
   }
-  const data = (await res.json()) as {
+
+  const data = JSON.parse(raw) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
   };
   return (
-    data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") || ""
+    data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ||
+    ""
   );
 }

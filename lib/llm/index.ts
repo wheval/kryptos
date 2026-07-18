@@ -125,9 +125,15 @@ export async function chatCompletion(
     }),
   });
 
-  const data = (await res.json()) as { content?: string; error?: string };
+  const data = (await res.json()) as {
+    content?: string;
+    error?: string;
+    hint?: string;
+  };
   if (!res.ok) {
-    throw new Error(data.error || `Chat failed (${res.status})`);
+    const parts = [data.error || `Chat failed (${res.status})`];
+    if (data.hint) parts.push(data.hint);
+    throw new Error(parts.join(" — "));
   }
   return data.content?.trim() || "(empty response)";
 }

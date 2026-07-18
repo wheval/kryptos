@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Kryptos</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      }
+      body {
+        margin: 0;
+        width: 300px;
+        background: #0d0d0d;
+        color: #ececec;
+        padding: 14px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 12px;
+        font-size: 12px;
+        color: #8e8e8e;
+        line-height: 1.4;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      label {
+        font-size: 13px;
+      }
+      input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+      }
+      button {
+        width: 100%;
+        border: none;
+        border-radius: 999px;
+        padding: 10px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        background: #10a37f;
+        color: #fff;
+        margin-top: 6px;
+      }
+      button.secondary {
+        background: #2f2f2f;
+        color: #ececec;
+      }
+      .site {
+        font-size: 11px;
+        color: #b4b4b4;
+        font-family: ui-monospace, monospace;
+        margin-bottom: 10px;
+      }
+      .hint {
+        font-size: 11px;
+        color: #8e8e8e;
+        margin-top: 10px;
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Kryptos</h1>
+    <p>Privacy layer for the AI tools you already use — not another chatbot.</p>
+    <div class="site" id="site">Detecting site…</div>
+    <div class="row">
+      <label for="enabled">Protect prompts on this site</label>
+      <input type="checkbox" id="enabled" checked />
+    </div>
+    <button type="button" id="redact">Conceal now</button>
+    <button type="button" class="secondary" id="dashboard">
+      Open dashboard
+    </button>
+    <p class="hint">
+      Works on ChatGPT, Claude, and Gemini web. Redacts secrets/PII in the
+      composer before send. No API key required for protection.
+    </p>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>
