@@ -2,18 +2,42 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { ChatSidebar } from "./ChatSidebar";
 import { hasSessionKey } from "@/lib/llm";
-import { useEffect } from "react";
+import { IconMenu, IconPanelLeft } from "./Icons";
+
+const SIDEBAR_KEY = "kryptos.sidebarOpen";
 
 function ShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [keyOk, setKeyOk] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const threadId = search.get("id");
   const isChat = pathname === "/" || pathname.startsWith("/chat");
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(SIDEBAR_KEY);
+      if (stored === "0") setSidebarOpen(false);
+      else if (stored === "1") setSidebarOpen(true);
+      else if (window.innerWidth < 768) setSidebarOpen(false);
+    } catch {
+      /* ignore */
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  }, [sidebarOpen, hydrated]);
 
   useEffect(() => {
     setKeyOk(hasSessionKey());
@@ -21,31 +45,41 @@ function ShellInner({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    // Desktop: sidebar open; mobile closed by default handled via CSS
-    if (typeof window !== "undefined" && window.innerWidth < 768) {
-      setSidebarOpen(false);
-    }
-  }, []);
+  const openSidebar = () => setSidebarOpen(true);
+  const closeSidebar = () => setSidebarOpen(false);
+  const toggleSidebar = () => setSidebarOpen((v) => !v);
 
   return (
-    <div className="cg-shell">
+    <div className={`cg-shell${sidebarOpen ? " sidebar-open" : " sidebar-closed"}`}>
       <ChatSidebar
         open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
+        onClose={closeSidebar}
+        onOpen={openSidebar}
         activeThreadId={isChat ? threadId : null}
       />
       <div className="cg-main">
         <header className="cg-topbar">
           <div className="cg-top-left">
-            <button
-              type="button"
-              className="cg-menu-mobile"
-              aria-label="Open sidebar"
-              onClick={() => setSidebarOpen(true)}
-            >
-              ☰
-            </button>
+            {!sidebarOpen ? (
+              <button
+                type="button"
+                className="cg-icon-btn huge cg-open-side"
+                aria-label="Open sidebar"
+                title="Open sidebar"
+                onClick={openSidebar}
+              >
+                <IconPanelLeft size={28} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="cg-menu-mobile"
+                aria-label="Toggle sidebar"
+                onClick={toggleSidebar}
+              >
+                <IconMenu size={28} />
+              </button>
+            )}
             <div className="cg-model">
               Kryptos <span className="caret">▾</span>
             </div>

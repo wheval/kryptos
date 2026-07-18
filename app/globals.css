@@ -72,6 +72,32 @@ select {
   flex-direction: column;
   color: var(--text);
   z-index: 20;
+  transition: width 0.2s ease, min-width 0.2s ease, opacity 0.15s ease,
+    transform 0.2s ease;
+  overflow: hidden;
+}
+
+/* Desktop: fully hide when closed (rail takes over) */
+.cg-sidebar.closed {
+  width: 0;
+  min-width: 0;
+  opacity: 0;
+  pointer-events: none;
+  border: none;
+}
+
+/* Narrow rail when sidebar closed (desktop) */
+.cg-sidebar-rail {
+  width: 60px;
+  min-width: 60px;
+  background: var(--sidebar);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  z-index: 21;
+  border-right: 1px solid var(--border);
 }
 
 .cg-side-header {
@@ -83,9 +109,9 @@ select {
 }
 
 .cg-logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -93,8 +119,7 @@ select {
   border: none;
   cursor: pointer;
   color: var(--text);
-  font-weight: 700;
-  font-size: 0.95rem;
+  flex-shrink: 0;
 }
 
 .cg-logo:hover {
@@ -104,25 +129,36 @@ select {
 .cg-side-icons {
   display: flex;
   gap: 4px;
+  align-items: center;
 }
 
 .cg-icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: none;
-  border-radius: 8px;
+  border-radius: 12px;
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.cg-icon-btn.huge {
+  width: 48px;
+  height: 48px;
 }
 
 .cg-icon-btn:hover {
   background: var(--sidebar-hover);
   color: var(--text);
+}
+
+.cg-open-side {
+  color: var(--text);
+  margin-right: 4px;
 }
 
 .cg-side-scroll {
@@ -137,14 +173,14 @@ select {
 .cg-side-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: none;
-  border-radius: 999px;
+  border-radius: 14px;
   background: transparent;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   text-align: left;
   cursor: pointer;
   text-decoration: none;
@@ -160,10 +196,18 @@ select {
 }
 
 .cg-side-item .ico {
-  width: 18px;
-  text-align: center;
-  opacity: 0.9;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.95;
   flex-shrink: 0;
+  color: var(--text);
+}
+
+.cg-side-item .ico svg {
+  display: block;
 }
 
 .cg-side-section {
@@ -311,9 +355,17 @@ select {
   border: none;
   background: transparent;
   color: var(--text);
-  font-size: 1.25rem;
   cursor: pointer;
   padding: 6px 8px;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.cg-menu-mobile:hover {
+  background: var(--sidebar-hover);
 }
 
 .cg-model {
@@ -917,15 +969,32 @@ label.field textarea:focus {
 }
 
 @media (max-width: 768px) {
+  .cg-sidebar-rail {
+    display: none;
+  }
+
   .cg-sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    width: min(86vw, 300px);
+    min-width: min(86vw, 300px);
+    transform: translateX(-105%);
+    opacity: 1;
+    pointer-events: auto;
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
+  }
+
+  .cg-sidebar.closed {
+    width: min(86vw, 300px);
+    min-width: min(86vw, 300px);
+    transform: translateX(-105%);
+    opacity: 1;
   }
 
   .cg-sidebar.open {
     transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .cg-backdrop {
@@ -937,10 +1006,15 @@ label.field textarea:focus {
   }
 
   .cg-menu-mobile {
-    display: block;
+    display: flex;
+  }
+
+  .cg-open-side {
+    display: flex !important;
   }
 
   .cg-hero h1 {
     font-size: 1.4rem;
   }
 }
+
