@@ -72,8 +72,8 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="gpt-page">
-      <div className="gpt-page-inner">
+    <div className="cg-page">
+      <div className="cg-page-inner">
         <h1>Settings</h1>
         <p className="sub">
           API keys are <strong>never</strong> stored in localStorage. They live

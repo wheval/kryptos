@@ -130,8 +130,8 @@ export default function VaultPage() {
   }
 
   return (
-    <div className="gpt-page">
-      <div className="gpt-page-inner">
+    <div className="cg-page">
+      <div className="cg-page-inner">
       <h1>Vault & Seals</h1>
       <p className="sub">
         Your private AI memory. Local vault works without a wallet. Midnight is

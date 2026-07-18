@@ -1,6 +1,13 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { conceal, sha256Hex, type ConcealResult } from "@/lib/conceal";
 import {
@@ -17,24 +24,13 @@ import {
   purgeLegacyKeyStorage,
   type LlmMessage,
 } from "@/lib/llm";
-import {
-  addMemory,
-  addSeal,
-  selectContext,
-} from "@/lib/vault/local";
+import { addMemory, addSeal, selectContext } from "@/lib/vault/local";
 import {
   createThread,
   loadMessages,
   saveMessages,
   type StoredMessage,
 } from "@/lib/chat/history";
-
-const SUGGESTIONS = [
-  "Help me prepare talking points without exposing client emails or phone numbers.",
-  "Summarize this situation while keeping personal identifiers private.",
-  "Draft a follow-up email — I'll paste details that may contain PII.",
-  "Explain a concept clearly; I'll share work context you should redact.",
-];
 
 function ChatInner() {
   const router = useRouter();
@@ -118,7 +114,7 @@ function ChatInner() {
         const ctx = selectContext(result.redacted, 3);
         if (ctx.length) {
           systemExtra =
-            "\n\nPrivate vault context (user-owned):\n" +
+            "\n\nPrivate vault context:\n" +
             ctx.map((m, i) => `${i + 1}. [${m.title}] ${m.content}`).join("\n");
         }
       }
@@ -127,7 +123,7 @@ function ChatInner() {
         {
           role: "system",
           content:
-            "You are a helpful assistant. The user prompt was privacy-filtered by Kryptos. Placeholders like [KRYPTOS:…] hide sensitive data. Do not ask for raw secrets." +
+            "You are Kryptos, a helpful assistant. The user prompt was privacy-filtered. Placeholders like [KRYPTOS:…] hide sensitive data. Do not ask for raw secrets." +
             systemExtra,
         },
         { role: "user", content: result.redacted },
@@ -146,9 +142,7 @@ function ChatInner() {
       setMessages(next);
       saveMessages(id, next);
       setPrompt("");
-      if (taRef.current) {
-        taRef.current.style.height = "auto";
-      }
+      if (taRef.current) taRef.current.style.height = "auto";
 
       const reply = await chatCompletion(llmMessages, llm);
       const asst: StoredMessage = {
@@ -179,89 +173,179 @@ function ChatInner() {
     }
   }
 
+  async function copyText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      /* ignore */
+    }
+  }
+
   async function saveLastToVault() {
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     const lastAsst = [...messages].reverse().find((m) => m.role === "assistant");
     if (!lastUser) return;
-    setBusy(true);
     try {
-      const content = `Q: ${lastUser.redacted ?? lastUser.content}\nA: ${lastAsst?.content ?? ""}`;
       await addMemory({
         title: `Chat ${new Date().toLocaleString()}`,
-        content: content.slice(0, 4000),
+        content: `Q: ${lastUser.redacted ?? lastUser.content}\nA: ${lastAsst?.content ?? ""}`.slice(
+          0,
+          4000,
+        ),
         cipherId: cipher.id,
         cipherHash: preview?.cipherHashPreview ?? cipher.id,
       });
     } catch (e) {
       setError(String(e));
-    } finally {
-      setBusy(false);
     }
   }
 
   const empty = messages.length === 0;
 
+  const composer = (
+    <div className="cg-composer-center">
+      {error ? <div className="cg-alert error">{error}</div> : null}
+      <div className="cg-chips">
+        <label className="cg-chip on">
+          <select
+            value={cipherId}
+            onChange={(e) => {
+              setCipherId(e.target.value);
+              setActiveCipherId(e.target.value);
+            }}
+          >
+            {ciphers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className={`cg-chip${useVault ? " on" : ""}`}
+          onClick={() => setUseVault((v) => !v)}
+        >
+          Vault {useVault ? "on" : "off"}
+        </button>
+        <button
+          type="button"
+          className={`cg-chip${autoSeal ? " on" : ""}`}
+          onClick={() => setAutoSeal((v) => !v)}
+        >
+          Seal {autoSeal ? "on" : "off"}
+        </button>
+        {preview && preview.matches.length > 0 ? (
+          <span className="cg-chip" style={{ cursor: "default" }}>
+            {preview.matches.length} concealed
+          </span>
+        ) : null}
+      </div>
+      <div className="cg-composer">
+        <button
+          type="button"
+          className="cg-plus"
+          title="Options"
+          aria-label="Options"
+          onClick={() => void saveLastToVault()}
+        >
+          +
+        </button>
+        <textarea
+          ref={taRef}
+          rows={1}
+          placeholder="Ask anything"
+          value={prompt}
+          disabled={busy}
+          onChange={(e) => {
+            setPrompt(e.target.value);
+            resizeTa();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void onSend();
+            }
+          }}
+        />
+        <div className="cg-composer-actions">
+          {prompt.trim() ? (
+            <button
+              type="button"
+              className="cg-send"
+              disabled={busy || !llmReady}
+              aria-label="Send"
+              onClick={() => void onSend()}
+            >
+              ↑
+            </button>
+          ) : (
+            <button type="button" className="cg-voice" disabled title="Voice (soon)">
+              ⌖ Voice
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="cg-disclaimer">
+        Kryptos is AI and can make mistakes. Sensitive data is redacted on-device
+        before the model. API keys stay in session memory only.
+      </p>
+    </div>
+  );
+
   return (
     <>
-      <div className="gpt-messages">
+      <div className="cg-scroll">
         {empty ? (
-          <div className="gpt-empty">
-            <div
-              className="gpt-avatar"
-              style={{ width: 48, height: 48, fontSize: "1.1rem" }}
-            >
-              K
-            </div>
-            <h1>What can I help with?</h1>
-            <p>
-              Kryptos conceals sensitive details on your device before the model
-              sees them. API keys stay in memory only — never localStorage.
-            </p>
+          <div className="cg-hero">
+            <h1>Ready when you are.</h1>
             {!llmReady ? (
-              <div className="gpt-alert error" style={{ maxWidth: "28rem" }}>
+              <div className="cg-alert error" style={{ marginBottom: 20 }}>
                 {missingLlmMessage()}{" "}
                 <a href="/settings" style={{ textDecoration: "underline" }}>
                   Settings
                 </a>
               </div>
             ) : null}
-            <div className="gpt-suggestions">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="gpt-suggestion"
-                  onClick={() => void onSend(s)}
-                  disabled={busy || !llmReady}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+            {/* Composer sits under hero on empty state, like ChatGPT */}
+            <div style={{ width: "100%", maxWidth: "48rem" }}>{composer}</div>
           </div>
         ) : (
-          <div className="gpt-messages-inner">
-            {messages.map((m) => (
-              <div key={m.id} className={`gpt-msg ${m.role}`}>
-                <div className="gpt-msg-avatar">
-                  {m.role === "user" ? "You" : "K"}
-                </div>
-                <div>
-                  <div className="gpt-msg-body">
-                    {m.role === "user" && m.redacted ? m.redacted : m.content}
-                  </div>
-                  {m.role === "user" && m.matchCount != null ? (
-                    <div className="gpt-msg-meta">
-                      {m.matchCount} field(s) concealed · cipher {cipher.name}
+          <div className="cg-scroll-inner">
+            {messages.map((m) =>
+              m.role === "user" ? (
+                <div key={m.id} className="cg-turn user">
+                  <div>
+                    <div className="cg-user-bubble">
+                      {m.redacted ?? m.content}
                     </div>
-                  ) : null}
+                    {m.matchCount != null && m.matchCount > 0 ? (
+                      <div className="cg-user-meta">
+                        {m.matchCount} field(s) concealed
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ) : (
+                <div key={m.id} className="cg-turn assistant">
+                  <div>
+                    <div className="cg-assistant-text">{m.content}</div>
+                    <div className="cg-assistant-meta">
+                      <button
+                        type="button"
+                        title="Copy"
+                        onClick={() => void copyText(m.content)}
+                      >
+                        ⎘
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ),
+            )}
             {busy ? (
-              <div className="gpt-msg assistant">
-                <div className="gpt-msg-avatar">K</div>
-                <div className="gpt-msg-body muted">Thinking…</div>
+              <div className="cg-turn assistant">
+                <div className="cg-thinking">Thinking…</div>
               </div>
             ) : null}
             <div ref={bottomRef} />
@@ -269,96 +353,16 @@ function ChatInner() {
         )}
       </div>
 
-      <div className="gpt-composer-wrap">
-        {error ? <div className="gpt-alert error">{error}</div> : null}
-
-        <div className="gpt-toolbar">
-          <label className="gpt-chip active">
-            <select
-              value={cipherId}
-              onChange={(e) => {
-                setCipherId(e.target.value);
-                setActiveCipherId(e.target.value);
-              }}
-            >
-              {ciphers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className={`gpt-chip${useVault ? " active" : ""}`}
-            onClick={() => setUseVault((v) => !v)}
-          >
-            Vault context {useVault ? "on" : "off"}
-          </button>
-          <button
-            type="button"
-            className={`gpt-chip${autoSeal ? " active" : ""}`}
-            onClick={() => setAutoSeal((v) => !v)}
-          >
-            Auto-seal {autoSeal ? "on" : "off"}
-          </button>
-          {messages.length > 0 ? (
-            <button
-              type="button"
-              className="gpt-chip"
-              disabled={busy}
-              onClick={() => void saveLastToVault()}
-            >
-              Save to vault
-            </button>
-          ) : null}
-          {preview && preview.matches.length > 0 ? (
-            <span className="gpt-chip" style={{ cursor: "default" }}>
-              {preview.matches.length} to conceal
-            </span>
-          ) : null}
-        </div>
-
-        <div className="gpt-composer">
-          <textarea
-            ref={taRef}
-            rows={1}
-            placeholder="Message Kryptos…"
-            value={prompt}
-            disabled={busy}
-            onChange={(e) => {
-              setPrompt(e.target.value);
-              resizeTa();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void onSend();
-              }
-            }}
-          />
-          <button
-            type="button"
-            className="gpt-send"
-            disabled={busy || !prompt.trim() || !llmReady}
-            aria-label="Send"
-            onClick={() => void onSend()}
-          >
-            ↑
-          </button>
-        </div>
-        <p className="gpt-footer-note">
-          Kryptos can make mistakes. Sensitive data is redacted locally before
-          the model. Keys are session-only (not stored on disk).
-        </p>
-      </div>
+      {!empty ? (
+        <div className="cg-composer-dock">{composer}</div>
+      ) : null}
     </>
   );
 }
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={<div className="gpt-messages" />}>
+    <Suspense fallback={<div className="cg-scroll" />}>
       <ChatInner />
     </Suspense>
   );

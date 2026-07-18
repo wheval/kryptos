@@ -55,8 +55,8 @@ export default function ProfilesPage() {
   }
 
   return (
-    <div className="gpt-page">
-      <div className="gpt-page-inner">
+    <div className="cg-page">
+      <div className="cg-page-inner">
       <h1>Ciphers</h1>
       <p className="sub">
         Privacy profiles for all-round AI use — everyday chat, work, sensitive
