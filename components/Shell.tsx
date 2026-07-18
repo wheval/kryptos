@@ -4,19 +4,18 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { ChatSidebar } from "./ChatSidebar";
+import { DashboardShell } from "./DashboardShell";
 import { fetchHostLlmStatus, hasLlmCredentials } from "@/lib/llm";
 import { IconMenu, IconPanelLeft } from "./Icons";
 
 const SIDEBAR_KEY = "kryptos.sidebarOpen";
 
-function ShellInner({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+function ChatShellInner({ children }: { children: ReactNode }) {
   const search = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [ready, setReady] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const threadId = search.get("id");
-  const isChat = pathname === "/" || pathname.startsWith("/chat");
 
   useEffect(() => {
     try {
@@ -43,23 +42,15 @@ function ShellInner({ children }: { children: ReactNode }) {
     void fetchHostLlmStatus(true).then(() => {
       setReady(hasLlmCredentials());
     });
-    const id = setInterval(() => {
-      void fetchHostLlmStatus().then(() => setReady(hasLlmCredentials()));
-    }, 10000);
-    return () => clearInterval(id);
   }, []);
-
-  const openSidebar = () => setSidebarOpen(true);
-  const closeSidebar = () => setSidebarOpen(false);
-  const toggleSidebar = () => setSidebarOpen((v) => !v);
 
   return (
     <div className={`cg-shell${sidebarOpen ? " sidebar-open" : " sidebar-closed"}`}>
       <ChatSidebar
         open={sidebarOpen}
-        onClose={closeSidebar}
-        onOpen={openSidebar}
-        activeThreadId={isChat ? threadId : null}
+        onClose={() => setSidebarOpen(false)}
+        onOpen={() => setSidebarOpen(true)}
+        activeThreadId={threadId}
       />
       <div className="cg-main">
         <header className="cg-topbar">
@@ -69,8 +60,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                 type="button"
                 className="cg-icon-btn cg-open-side"
                 aria-label="Open sidebar"
-                title="Open sidebar"
-                onClick={openSidebar}
+                onClick={() => setSidebarOpen(true)}
               >
                 <IconPanelLeft size={20} />
               </button>
@@ -79,25 +69,24 @@ function ShellInner({ children }: { children: ReactNode }) {
                 type="button"
                 className="cg-menu-mobile"
                 aria-label="Toggle sidebar"
-                onClick={toggleSidebar}
+                onClick={() => setSidebarOpen((v) => !v)}
               >
                 <IconMenu size={20} />
               </button>
             )}
             <div className="cg-model">
-              Kryptos <span className="caret">▾</span>
+              Test chat <span className="caret">▾</span>
             </div>
           </div>
           <div className="cg-top-right">
+            <Link href="/" className="cg-btn-outline">
+              Dashboard
+            </Link>
             {ready ? (
               <span className="cg-btn-outline" style={{ cursor: "default" }}>
                 Host API · ready
               </span>
-            ) : (
-              <Link href="/settings" className="cg-btn-outline">
-                Configure .env
-              </Link>
-            )}
+            ) : null}
             <Link href="/settings" className="cg-btn-solid">
               Settings
             </Link>
@@ -109,9 +98,20 @@ function ShellInner({ children }: { children: ReactNode }) {
   );
 }
 
+function ShellInner({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isChat = pathname.startsWith("/chat");
+
+  // ChatGPT-style chrome only for /chat — everything else is the product dashboard
+  if (isChat) {
+    return <ChatShellInner>{children}</ChatShellInner>;
+  }
+  return <DashboardShell>{children}</DashboardShell>;
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<div className="cg-shell" />}>
+    <Suspense fallback={<div className="dash-shell" />}>
       <ShellInner>{children}</ShellInner>
     </Suspense>
   );

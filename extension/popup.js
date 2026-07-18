@@ -43,5 +43,5 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
 });
 
 dashBtn.addEventListener("click", () => {
-  chrome.tabs.create({ url: "http://localhost:3000/chat" });
+  chrome.tabs.create({ url: "http://localhost:3000/" });
 });

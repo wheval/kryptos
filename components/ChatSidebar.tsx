@@ -144,6 +144,12 @@ export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
         </div>
 
         <div className="cg-side-scroll">
+          <Link href="/" className="cg-side-item">
+            <span className="ico">
+              <IconKryptos size={ICON} />
+            </span>
+            Dashboard
+          </Link>
           <button type="button" className="cg-side-item active" onClick={newChat}>
             <span className="ico">
               <IconNewChat size={ICON} />
