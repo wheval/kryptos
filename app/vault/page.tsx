@@ -22,6 +22,8 @@ import {
   storeMemoryOnChain,
 } from "@/lib/vault/chain";
 import { sha256Hex } from "@/lib/conceal";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 export default function VaultPage() {
   const [memories, setMemories] = useState<VaultMemory[]>([]);
@@ -142,33 +144,34 @@ export default function VaultPage() {
       <div className="card stack" style={{ marginBottom: "1rem" }}>
         <h2>Midnight</h2>
         <div className="row">
-          <span className={`pill ${session ? "ok" : "warn"}`}>
+          <Badge variant={session ? "success" : "warning"}>
             {session ? "wallet connected" : "wallet offline"}
-          </span>
-          <span className={`pill ${zkReady ? "ok" : "warn"}`}>
+          </Badge>
+          <Badge variant={zkReady ? "success" : "warning"}>
             {zkReady ? "ZK assets present" : "compile contract for on-chain"}
-          </span>
+          </Badge>
           {contract ? (
-            <span className="pill mono">{contract.slice(0, 12)}…</span>
+            <Badge variant="outline" className="font-mono">
+              {contract.slice(0, 12)}…
+            </Badge>
           ) : null}
         </div>
         <div className="row">
-          <button
+          <Button
             type="button"
-            className="btn btn-primary"
             disabled={busy || !!session}
             onClick={() => void onConnect()}
           >
             Connect 1AM
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
+            variant="secondary"
             disabled={busy || !session}
             onClick={() => void onDeploy()}
           >
             Deploy vault contract
-          </button>
+          </Button>
         </div>
         {!zkReady ? (
           <div className="alert info">
@@ -197,24 +200,26 @@ export default function VaultPage() {
                 </p>
                 <p style={{ maxHeight: 72, overflow: "hidden" }}>{m.content}</p>
                 <div className="row" style={{ marginTop: "0.6rem" }}>
-                  <button
+                  <Button
                     type="button"
-                    className="btn"
+                    size="sm"
+                    variant="secondary"
                     disabled={busy || !session || !contract}
                     onClick={() => void mirrorMemory(m)}
                   >
                     Commit hash on-chain
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="btn btn-ghost"
+                    size="sm"
+                    variant="ghost"
                     onClick={() => {
                       deleteMemory(m.id);
                       refresh();
                     }}
                   >
                     Delete
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))
@@ -244,14 +249,15 @@ export default function VaultPage() {
                     <td className="mono">{s.cipherId}</td>
                     <td className="mono">{s.sessionHash.slice(0, 12)}…</td>
                     <td>
-                      <button
+                      <Button
                         type="button"
-                        className="btn"
+                        size="sm"
+                        variant="secondary"
                         disabled={busy || !session || !contract}
                         onClick={() => void mirrorSeal(s)}
                       >
                         On-chain
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}

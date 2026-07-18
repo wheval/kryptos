@@ -32,6 +32,15 @@ import {
   saveMessages,
   type StoredMessage,
 } from "@/lib/chat/history";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 function ChatInner() {
   const router = useRouter();
@@ -208,39 +217,44 @@ function ChatInner() {
     <div className="cg-composer-center">
       {error ? <div className="cg-alert error">{error}</div> : null}
       <div className="cg-chips">
-        <label className="cg-chip on">
-          <select
-            value={cipherId}
-            onChange={(e) => {
-              setCipherId(e.target.value);
-              setActiveCipherId(e.target.value);
-            }}
-          >
+        <Select
+          value={cipherId}
+          onValueChange={(v) => {
+            setCipherId(v);
+            setActiveCipherId(v);
+          }}
+        >
+          <SelectTrigger className="h-8 w-[140px] rounded-full border-border bg-transparent text-xs">
+            <SelectValue placeholder="Cipher" />
+          </SelectTrigger>
+          <SelectContent>
             {ciphers.map((c) => (
-              <option key={c.id} value={c.id}>
+              <SelectItem key={c.id} value={c.id}>
                 {c.name}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-        </label>
-        <button
+          </SelectContent>
+        </Select>
+        <Button
           type="button"
-          className={`cg-chip${useVault ? " on" : ""}`}
+          size="sm"
+          variant={useVault ? "secondary" : "outline"}
+          className="h-8 text-xs"
           onClick={() => setUseVault((v) => !v)}
         >
           Vault {useVault ? "on" : "off"}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={`cg-chip${autoSeal ? " on" : ""}`}
+          size="sm"
+          variant={autoSeal ? "secondary" : "outline"}
+          className="h-8 text-xs"
           onClick={() => setAutoSeal((v) => !v)}
         >
           Seal {autoSeal ? "on" : "off"}
-        </button>
+        </Button>
         {preview && preview.matches.length > 0 ? (
-          <span className="cg-chip" style={{ cursor: "default" }}>
-            {preview.matches.length} concealed
-          </span>
+          <Badge variant="outline">{preview.matches.length} concealed</Badge>
         ) : null}
       </div>
       <div className="cg-composer">

@@ -14,6 +14,17 @@ import {
   type HostLlmStatus,
   type LlmProviderId,
 } from "@/lib/llm";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function SettingsPage() {
   const [provider, setProvider] = useState<LlmProviderId>("xai");
@@ -75,11 +86,11 @@ export default function SettingsPage() {
         <div className="card stack">
           <h2>Host API (your .env)</h2>
           <div className="row">
-            <span className={`pill ${host?.hostKeyConfigured ? "ok" : "warn"}`}>
+            <Badge variant={host?.hostKeyConfigured ? "success" : "warning"}>
               {host?.hostKeyConfigured
                 ? `ready · ${host.providers.join(", ")}`
                 : "not configured"}
-            </span>
+            </Badge>
           </div>
           <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.5 }}>
             Detected on this machine:{" "}
@@ -88,40 +99,44 @@ export default function SettingsPage() {
               : "Add XAI_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY to .env then restart npm run dev."}
           </p>
           <div className="alert info">
-            Your project already loads server env. After editing{" "}
-            <span className="mono">.env</span>, restart the Next.js server so
+            After editing <span className="mono">.env</span>, restart Next.js so
             keys apply.
           </div>
         </div>
 
         <div className="card stack">
           <h2>Preferred provider (optional)</h2>
-          <label className="field">
-            Provider
-            <select
+          <div className="space-y-2">
+            <Label htmlFor="provider">Provider</Label>
+            <Select
               value={provider}
-              onChange={(e) => {
-                setProvider(e.target.value as LlmProviderId);
+              onValueChange={(v) => {
+                setProvider(v as LlmProviderId);
                 setModel("");
               }}
             >
-              <option value="xai">xAI Grok</option>
-              <option value="groq">Groq</option>
-              <option value="gemini">Google Gemini</option>
-            </select>
-          </label>
-          <label className="field">
-            Model override (optional)
-            <input
-              type="text"
+              <SelectTrigger id="provider" className="w-full">
+                <SelectValue placeholder="Select provider" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="xai">xAI Grok</SelectItem>
+                <SelectItem value="groq">Groq</SelectItem>
+                <SelectItem value="gemini">Google Gemini</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="model">Model override (optional)</Label>
+            <Input
+              id="model"
               value={model}
               onChange={(e) => setModel(e.target.value)}
               placeholder="leave blank for server default"
             />
-          </label>
-          <button type="button" className="btn btn-primary" onClick={onSavePrefs}>
+          </div>
+          <Button type="button" onClick={onSavePrefs}>
             Save preference
-          </button>
+          </Button>
         </div>
 
         <div className="card stack">
@@ -131,32 +146,33 @@ export default function SettingsPage() {
             — never localStorage. Host .env still wins when set.
           </p>
           <div className="row">
-            <span className={`pill ${sessionActive ? "ok" : "warn"}`}>
+            <Badge variant={sessionActive ? "success" : "warning"}>
               {sessionActive ? `override · ${mask}` : "no override"}
-            </span>
+            </Badge>
           </div>
-          <label className="field">
-            Session API key
-            <input
+          <div className="space-y-2">
+            <Label htmlFor="session-key">Session API key</Label>
+            <Input
+              id="session-key"
               type="password"
               autoComplete="off"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="optional"
             />
-          </label>
+          </div>
           <div className="row">
-            <button type="button" className="btn" onClick={onSavePrefs}>
+            <Button type="button" variant="secondary" onClick={onSavePrefs}>
               Save override
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn btn-danger"
+              variant="destructive"
               onClick={onClear}
               disabled={!sessionActive}
             >
               Clear override
-            </button>
+            </Button>
           </div>
           {status ? <div className="alert info">{status}</div> : null}
         </div>

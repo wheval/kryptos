@@ -1,6 +1,28 @@
-/* Kryptos UI — matched to ChatGPT (chatgpt.com) layout */
+@import "tailwindcss";
 
+/* shadcn + ChatGPT-dark theme tokens */
 :root {
+  --background: #000000;
+  --foreground: #ececec;
+  --card: #171717;
+  --card-foreground: #ececec;
+  --popover: #212121;
+  --popover-foreground: #ececec;
+  --primary: #ffffff;
+  --primary-foreground: #0d0d0d;
+  --secondary: #303030;
+  --secondary-foreground: #ececec;
+  --muted: #2f2f2f;
+  --muted-foreground: #8e8e8e;
+  --accent: #2f2f2f;
+  --accent-foreground: #ececec;
+  --destructive: #f87171;
+  --border: #2f2f2f;
+  --input: #2f2f2f;
+  --ring: #565656;
+  --radius: 0.625rem;
+
+  /* App layout tokens */
   --black: #000000;
   --sidebar: #171717;
   --sidebar-hover: #212121;
@@ -12,7 +34,6 @@
   --text: #ececec;
   --text-secondary: #b4b4b4;
   --text-muted: #8e8e8e;
-  --border: #2f2f2f;
   --white: #ffffff;
   --btn-white: #ffffff;
   --btn-dark: #212121;
@@ -23,6 +44,31 @@
   --font: "Söhne", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     Helvetica, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 * {
@@ -88,14 +134,14 @@ select {
 
 /* Narrow rail when sidebar closed (desktop) */
 .cg-sidebar-rail {
-  width: 60px;
-  min-width: 60px;
+  width: 52px;
+  min-width: 52px;
   background: var(--sidebar);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 14px 0;
+  gap: 6px;
+  padding: 12px 0;
   z-index: 21;
   border-right: 1px solid var(--border);
 }
@@ -109,9 +155,9 @@ select {
 }
 
 .cg-logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -128,15 +174,15 @@ select {
 
 .cg-side-icons {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   align-items: center;
 }
 
 .cg-icon-btn {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border: none;
-  border-radius: 12px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -144,11 +190,6 @@ select {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.cg-icon-btn.huge {
-  width: 48px;
-  height: 48px;
 }
 
 .cg-icon-btn:hover {
@@ -173,14 +214,14 @@ select {
 .cg-side-item {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: none;
-  border-radius: 14px;
+  border-radius: 10px;
   background: transparent;
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   text-align: left;
   cursor: pointer;
   text-decoration: none;
@@ -196,8 +237,8 @@ select {
 }
 
 .cg-side-item .ico {
-  width: 28px;
-  height: 28px;
+  width: 20px;
+  height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -357,11 +398,11 @@ select {
   color: var(--text);
   cursor: pointer;
   padding: 6px 8px;
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .cg-menu-mobile:hover {
