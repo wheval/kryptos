@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Tailwind v4: scan app + components for utility classes (shadcn needs this) */
+@source "../app/**/*.{js,ts,jsx,tsx,mdx}";
+@source "../components/**/*.{js,ts,jsx,tsx}";
+@source "../lib/**/*.{js,ts,jsx,tsx}";
+
 /* shadcn + ChatGPT-dark theme tokens */
 :root {
   --background: #000000;
@@ -98,6 +103,171 @@ textarea,
 select {
   font: inherit;
   color: inherit;
+}
+
+/* —— shadcn form field layout (works even if a utility is missing) —— */
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.ui-field > label,
+.ui-field [data-slot="label"] {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.ui-field-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ui-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  background: var(--black);
+  user-select: none;
+}
+
+.ui-check:hover {
+  border-color: #565656;
+  color: var(--text);
+}
+
+/* Visible control chrome for shadcn primitives */
+[data-slot="input"],
+[data-slot="textarea"],
+[data-slot="select-trigger"] {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  border-radius: 0.5rem;
+  border: 1px solid #424242 !important;
+  background: #0a0a0a !important;
+  color: #ececec !important;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+  box-shadow: none;
+}
+
+[data-slot="textarea"] {
+  min-height: 6rem;
+  align-items: flex-start;
+  resize: vertical;
+  font-family: var(--mono);
+}
+
+[data-slot="select-trigger"] {
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+[data-slot="select-content"] {
+  z-index: 100;
+  background: #212121 !important;
+  border: 1px solid #424242 !important;
+  border-radius: 0.5rem;
+  color: #ececec;
+  overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+
+[data-slot="select-item"] {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+[data-slot="select-item"][data-highlighted],
+[data-slot="select-item"]:focus {
+  background: #2f2f2f;
+  outline: none;
+}
+
+[data-slot="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+[data-slot="button"][data-variant="default"],
+[data-slot="button"]:not([data-variant]) {
+  background: #fff;
+  color: #0d0d0d;
+}
+
+[data-slot="button"][data-variant="secondary"] {
+  background: #303030;
+  color: #ececec;
+  border-color: #424242;
+}
+
+[data-slot="button"][data-variant="outline"] {
+  background: transparent;
+  color: #ececec;
+  border-color: #424242;
+}
+
+[data-slot="button"][data-variant="destructive"] {
+  background: transparent;
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+[data-slot="button"][data-variant="ghost"] {
+  background: transparent;
+  color: #b4b4b4;
+}
+
+[data-slot="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.25rem;
+  border: 1px solid #565656;
+  background: #0a0a0a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+[data-slot="checkbox"][data-state="checked"] {
+  background: #10a37f;
+  border-color: #10a37f;
+  color: #fff;
+}
+
+[data-slot="badge"] {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid #424242;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
 }
 
 /* ========== Shell ========== */

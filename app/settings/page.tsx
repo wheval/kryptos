@@ -106,7 +106,7 @@ export default function SettingsPage() {
 
         <div className="card stack">
           <h2>Preferred provider (optional)</h2>
-          <div className="space-y-2">
+          <div className="ui-field">
             <Label htmlFor="provider">Provider</Label>
             <Select
               value={provider}
@@ -125,7 +125,7 @@ export default function SettingsPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
+          <div className="ui-field">
             <Label htmlFor="model">Model override (optional)</Label>
             <Input
               id="model"
@@ -150,7 +150,7 @@ export default function SettingsPage() {
               {sessionActive ? `override · ${mask}` : "no override"}
             </Badge>
           </div>
-          <div className="space-y-2">
+          <div className="ui-field">
             <Label htmlFor="session-key">Session API key</Label>
             <Input
               id="session-key"

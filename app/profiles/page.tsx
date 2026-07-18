@@ -126,15 +126,18 @@ export default function ProfilesPage() {
           {editing ? (
             <div className="card stack">
               <h2>Edit · {editing.name}</h2>
-              <div className="space-y-2">
+
+              <div className="ui-field">
                 <Label htmlFor="cipher-name">Name</Label>
                 <Input
                   id="cipher-name"
                   value={editing.name}
                   onChange={(e) => updateEditing({ name: e.target.value })}
+                  placeholder="Cipher name"
                 />
               </div>
-              <div className="space-y-2">
+
+              <div className="ui-field">
                 <Label htmlFor="cipher-desc">Description</Label>
                 <Input
                   id="cipher-desc"
@@ -142,46 +145,46 @@ export default function ProfilesPage() {
                   onChange={(e) =>
                     updateEditing({ description: e.target.value })
                   }
+                  placeholder="What this profile protects"
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Depth</Label>
+
+              <div className="ui-field">
+                <Label htmlFor="cipher-depth">Depth</Label>
                 <Select
                   value={editing.depth}
-                  onValueChange={(v) =>
-                    updateEditing({ depth: v as Depth })
-                  }
+                  onValueChange={(v) => updateEditing({ depth: v as Depth })}
                 >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Depth" />
+                  <SelectTrigger id="cipher-depth" className="w-full">
+                    <SelectValue placeholder="Select depth" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent position="popper">
                     <SelectItem value="surface">Surface</SelectItem>
                     <SelectItem value="balanced">Balanced</SelectItem>
                     <SelectItem value="deep">Deep</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <div className="mb-2 text-sm text-muted-foreground">
-                  Categories
-                </div>
-                <div className="row">
-                  {ALL_CATEGORIES.map((cat) => (
-                    <label
-                      key={cat}
-                      className="flex cursor-pointer items-center gap-2 rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground"
-                    >
-                      <Checkbox
-                        checked={editing.categories.includes(cat)}
-                        onCheckedChange={() => toggleCategory(cat)}
-                      />
-                      {cat}
-                    </label>
-                  ))}
+
+              <div className="ui-field">
+                <Label>Categories</Label>
+                <div className="ui-field-grid">
+                  {ALL_CATEGORIES.map((cat) => {
+                    const checked = editing.categories.includes(cat);
+                    return (
+                      <label key={cat} className="ui-check">
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={() => toggleCategory(cat)}
+                        />
+                        <span>{cat}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="space-y-2">
+
+              <div className="ui-field">
                 <Label htmlFor="word-list">Word list (comma-separated)</Label>
                 <Input
                   id="word-list"
@@ -194,13 +197,14 @@ export default function ProfilesPage() {
                         .filter(Boolean),
                     })
                   }
+                  placeholder="AcmeCorp, ProjectNightshade"
                 />
               </div>
-              <div className="space-y-2">
+
+              <div className="ui-field">
                 <Label htmlFor="regex">Custom regex (one per line)</Label>
                 <Textarea
                   id="regex"
-                  className="font-mono text-xs"
                   value={editing.customPatterns.join("\n")}
                   onChange={(e) =>
                     updateEditing({
@@ -210,8 +214,10 @@ export default function ProfilesPage() {
                         .filter(Boolean),
                     })
                   }
+                  placeholder={"\\bCUS-\\d{4,}\\b"}
                 />
               </div>
+
               <Button
                 type="button"
                 onClick={() => {
