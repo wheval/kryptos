@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { ChatSidebar } from "./ChatSidebar";
-import { hasSessionKey } from "@/lib/llm";
+import { fetchHostLlmStatus, hasLlmCredentials } from "@/lib/llm";
 import { IconMenu, IconPanelLeft } from "./Icons";
 
 const SIDEBAR_KEY = "kryptos.sidebarOpen";
@@ -13,7 +13,7 @@ function ShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [keyOk, setKeyOk] = useState(false);
+  const [ready, setReady] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const threadId = search.get("id");
   const isChat = pathname === "/" || pathname.startsWith("/chat");
@@ -40,8 +40,12 @@ function ShellInner({ children }: { children: ReactNode }) {
   }, [sidebarOpen, hydrated]);
 
   useEffect(() => {
-    setKeyOk(hasSessionKey());
-    const id = setInterval(() => setKeyOk(hasSessionKey()), 1500);
+    void fetchHostLlmStatus(true).then(() => {
+      setReady(hasLlmCredentials());
+    });
+    const id = setInterval(() => {
+      void fetchHostLlmStatus().then(() => setReady(hasLlmCredentials()));
+    }, 10000);
     return () => clearInterval(id);
   }, []);
 
@@ -63,12 +67,12 @@ function ShellInner({ children }: { children: ReactNode }) {
             {!sidebarOpen ? (
               <button
                 type="button"
-                className="cg-icon-btn huge cg-open-side"
+                className="cg-icon-btn cg-open-side"
                 aria-label="Open sidebar"
                 title="Open sidebar"
                 onClick={openSidebar}
               >
-                <IconPanelLeft size={28} />
+                <IconPanelLeft size={20} />
               </button>
             ) : (
               <button
@@ -77,7 +81,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                 aria-label="Toggle sidebar"
                 onClick={toggleSidebar}
               >
-                <IconMenu size={28} />
+                <IconMenu size={20} />
               </button>
             )}
             <div className="cg-model">
@@ -85,20 +89,18 @@ function ShellInner({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="cg-top-right">
-            {!keyOk ? (
-              <>
-                <Link href="/settings" className="cg-btn-outline">
-                  Add key
-                </Link>
-                <Link href="/settings" className="cg-btn-solid">
-                  Settings
-                </Link>
-              </>
+            {ready ? (
+              <span className="cg-btn-outline" style={{ cursor: "default" }}>
+                Host API · ready
+              </span>
             ) : (
               <Link href="/settings" className="cg-btn-outline">
-                Session secured
+                Configure .env
               </Link>
             )}
+            <Link href="/settings" className="cg-btn-solid">
+              Settings
+            </Link>
           </div>
         </header>
         {children}

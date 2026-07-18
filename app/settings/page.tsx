@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import {
   clearSessionSecrets,
+  fetchHostLlmStatus,
+  getSessionSecrets,
   hasSessionKey,
   loadPrefs,
   maskKey,
   purgeLegacyKeyStorage,
   savePrefs,
   setSessionSecrets,
-  getSessionSecrets,
+  type HostLlmStatus,
   type LlmProviderId,
 } from "@/lib/llm";
 
@@ -18,6 +20,7 @@ export default function SettingsPage() {
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  const [host, setHost] = useState<HostLlmStatus | null>(null);
   const [sessionActive, setSessionActive] = useState(false);
   const [mask, setMask] = useState("");
 
@@ -29,37 +32,25 @@ export default function SettingsPage() {
     setSessionActive(hasSessionKey());
     const s = getSessionSecrets();
     setMask(s?.apiKey ? maskKey(s.apiKey) : "");
+    void fetchHostLlmStatus(true).then(setHost);
   }, []);
 
-  function onSave() {
-    savePrefs({
-      provider,
-      model: model || undefined,
-    });
+  function onSavePrefs() {
+    savePrefs({ provider, model: model || undefined });
     if (apiKey.trim()) {
       setSessionSecrets({
         provider,
         apiKey: apiKey.trim(),
         model: model || undefined,
       });
-      setApiKey(""); // clear from input DOM state after capture to memory
+      setApiKey("");
       setSessionActive(true);
       setMask(maskKey(apiKey.trim()));
       setStatus(
-        "Key held in this tab’s memory only. Not written to localStorage, disk, or cookies. Cleared when you close the tab or click Clear.",
+        "Optional session override saved in memory only. Host .env still preferred when present.",
       );
-    } else if (hasSessionKey()) {
-      const prev = getSessionSecrets();
-      if (prev) {
-        setSessionSecrets({
-          provider,
-          apiKey: prev.apiKey,
-          model: model || undefined,
-        });
-      }
-      setStatus("Preferences saved. Existing session key kept in memory.");
     } else {
-      setStatus("Preferences saved. Still need an API key for this session.");
+      setStatus("Provider preference saved. Chat uses host .env keys by default.");
     }
   }
 
@@ -68,7 +59,7 @@ export default function SettingsPage() {
     setSessionActive(false);
     setMask("");
     setApiKey("");
-    setStatus("Session key cleared from memory.");
+    setStatus("Session override cleared. Host .env keys still work.");
   }
 
   return (
@@ -76,20 +67,35 @@ export default function SettingsPage() {
       <div className="cg-page-inner">
         <h1>Settings</h1>
         <p className="sub">
-          API keys are <strong>never</strong> stored in localStorage. They live
-          only in RAM for this browser tab and are sent only to our{" "}
-          <span className="mono">/api/chat</span> proxy (never logged). Prefer
-          server env <span className="mono">XAI_API_KEY</span> in production.
+          <strong>Hackathon mode:</strong> everyone chats with keys from the
+          server <span className="mono">.env</span> file. Visitors never paste a
+          key. Keys never go to the browser.
         </p>
 
         <div className="card stack">
-          <h2>API key (session memory)</h2>
+          <h2>Host API (your .env)</h2>
           <div className="row">
-            <span className={`pill ${sessionActive ? "ok" : "warn"}`}>
-              {sessionActive ? `in memory · ${mask}` : "no key in memory"}
+            <span className={`pill ${host?.hostKeyConfigured ? "ok" : "warn"}`}>
+              {host?.hostKeyConfigured
+                ? `ready · ${host.providers.join(", ")}`
+                : "not configured"}
             </span>
           </div>
+          <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.5 }}>
+            Detected on this machine:{" "}
+            {host?.hostKeyConfigured
+              ? `default provider ${host.defaultProvider}. Set LLM_PROVIDER=xai|groq|gemini in .env to pick which model stack to use.`
+              : "Add XAI_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY to .env then restart npm run dev."}
+          </p>
+          <div className="alert info">
+            Your project already loads server env. After editing{" "}
+            <span className="mono">.env</span>, restart the Next.js server so
+            keys apply.
+          </div>
+        </div>
 
+        <div className="card stack">
+          <h2>Preferred provider (optional)</h2>
           <label className="field">
             Provider
             <select
@@ -104,78 +110,44 @@ export default function SettingsPage() {
               <option value="gemini">Google Gemini</option>
             </select>
           </label>
-
-          {provider === "xai" ? (
-            <p className="muted" style={{ margin: 0, fontSize: "0.82rem" }}>
-              Key from{" "}
-              <a href="https://console.x.ai" target="_blank" rel="noreferrer">
-                console.x.ai
-              </a>
-            </p>
-          ) : null}
-          {provider === "groq" ? (
-            <p className="muted" style={{ margin: 0, fontSize: "0.82rem" }}>
-              Key from{" "}
-              <a
-                href="https://console.groq.com/keys"
-                target="_blank"
-                rel="noreferrer"
-              >
-                console.groq.com
-              </a>
-            </p>
-          ) : null}
-          {provider === "gemini" ? (
-            <p className="muted" style={{ margin: 0, fontSize: "0.82rem" }}>
-              Key from{" "}
-              <a
-                href="https://aistudio.google.com/apikey"
-                target="_blank"
-                rel="noreferrer"
-              >
-                aistudio.google.com
-              </a>
-            </p>
-          ) : null}
-
           <label className="field">
-            API key (paste once per session)
-            <input
-              type="password"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder={
-                sessionActive
-                  ? "•••• leave blank to keep current session key"
-                  : provider === "xai"
-                    ? "xai-…"
-                    : "paste key…"
-              }
-            />
-          </label>
-
-          <label className="field">
-            Model (optional)
+            Model override (optional)
             <input
               type="text"
               value={model}
               onChange={(e) => setModel(e.target.value)}
-              placeholder={
-                provider === "xai"
-                  ? "grok-4-1-fast-non-reasoning"
-                  : provider === "groq"
-                    ? "llama-3.3-70b-versatile"
-                    : "gemini-2.0-flash"
-              }
+              placeholder="leave blank for server default"
             />
           </label>
+          <button type="button" className="btn btn-primary" onClick={onSavePrefs}>
+            Save preference
+          </button>
+        </div>
 
+        <div className="card stack">
+          <h2>Optional personal override (not required)</h2>
+          <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+            Only if you want to try your own key in this tab. Session memory only
+            — never localStorage. Host .env still wins when set.
+          </p>
           <div className="row">
-            <button type="button" className="btn btn-primary" onClick={onSave}>
-              Save to session
+            <span className={`pill ${sessionActive ? "ok" : "warn"}`}>
+              {sessionActive ? `override · ${mask}` : "no override"}
+            </span>
+          </div>
+          <label className="field">
+            Session API key
+            <input
+              type="password"
+              autoComplete="off"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder="optional"
+            />
+          </label>
+          <div className="row">
+            <button type="button" className="btn" onClick={onSavePrefs}>
+              Save override
             </button>
             <button
               type="button"
@@ -183,18 +155,10 @@ export default function SettingsPage() {
               onClick={onClear}
               disabled={!sessionActive}
             >
-              Clear key from memory
+              Clear override
             </button>
           </div>
-
           {status ? <div className="alert info">{status}</div> : null}
-
-          <div className="alert info">
-            <strong>Security model:</strong> localStorage only holds provider
-            preference (no secrets). Chat history stores message text you
-            generate — not API keys. For max safety use server env keys and
-            never paste client keys.
-          </div>
         </div>
       </div>
     </div>

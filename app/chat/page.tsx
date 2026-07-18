@@ -18,6 +18,7 @@ import {
 } from "@/lib/profiles/ciphers";
 import {
   chatCompletion,
+  fetchHostLlmStatus,
   hasLlmCredentials,
   loadLlmSettings,
   missingLlmMessage,
@@ -66,7 +67,9 @@ function ChatInner() {
     purgeLegacyKeyStorage();
     setCiphers(loadCiphers());
     setCipherId(getActiveCipherId());
-    setLlmReady(hasLlmCredentials(loadLlmSettings()));
+    void fetchHostLlmStatus(true).then(() => {
+      setLlmReady(hasLlmCredentials(loadLlmSettings()));
+    });
   }, []);
 
   useEffect(() => {
@@ -100,10 +103,9 @@ function ChatInner() {
     setBusy(true);
     setError(null);
     try {
+      await fetchHostLlmStatus();
       const llm = loadLlmSettings();
-      if (!hasLlmCredentials(llm)) {
-        throw new Error(missingLlmMessage(llm));
-      }
+      // Host .env keys are enough — no browser key required
 
       const id = ensureThread();
       const result = conceal(raw, cipher);
@@ -273,7 +275,7 @@ function ChatInner() {
             <button
               type="button"
               className="cg-send"
-              disabled={busy || !llmReady}
+              disabled={busy}
               aria-label="Send"
               onClick={() => void onSend()}
             >
@@ -300,11 +302,8 @@ function ChatInner() {
           <div className="cg-hero">
             <h1>Ready when you are.</h1>
             {!llmReady ? (
-              <div className="cg-alert error" style={{ marginBottom: 20 }}>
-                {missingLlmMessage()}{" "}
-                <a href="/settings" style={{ textDecoration: "underline" }}>
-                  Settings
-                </a>
+              <div className="cg-alert" style={{ marginBottom: 20 }}>
+                {missingLlmMessage()}
               </div>
             ) : null}
             {/* Composer sits under hero on empty state, like ChatGPT */}

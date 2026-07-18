@@ -19,7 +19,10 @@ All-round **privacy layer for AI** (chat, work, sensitive topics — not a “.e
 
 ### Are API keys stored securely?
 
-**Not in localStorage.** Keys live only in **tab memory** (RAM) and are sent only to our `/api/chat` proxy. Closing the tab clears them. Prefer server env `XAI_API_KEY` / `GROQ_API_KEY` / `GEMINI_API_KEY` (see `.env.example`) so the browser never sees the key.
+**Hackathon default:** put keys in project **`.env`** (`XAI_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`).  
+`/api/chat` uses them **server-side only** — visitors never enter a key; the browser never receives secrets.
+
+Optional session override exists in Settings (memory only) if you need a personal key; host `.env` is preferred when present.
 
 ### Do users need a wallet?
 

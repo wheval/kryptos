@@ -8,7 +8,11 @@ import {
   loadThreads,
   type ChatThread,
 } from "@/lib/chat/history";
-import { hasSessionKey, maskKey, getSessionSecrets } from "@/lib/llm";
+import {
+  fetchHostLlmStatus,
+  getCachedHostStatus,
+  hasLlmCredentials,
+} from "@/lib/llm";
 import { useEffect, useState } from "react";
 import {
   IconCiphers,
@@ -29,25 +33,35 @@ type Props = {
   activeThreadId?: string | null;
 };
 
-const ICON = 26;
+const ICON = 18;
 
 export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [threads, setThreads] = useState<ChatThread[]>([]);
-  const [keyOk, setKeyOk] = useState(false);
-  const [keyMask, setKeyMask] = useState("");
+  const [hostReady, setHostReady] = useState(false);
+  const [providers, setProviders] = useState<string[]>([]);
 
   const refresh = () => {
     setThreads(loadThreads());
-    setKeyOk(hasSessionKey());
-    const s = getSessionSecrets();
-    setKeyMask(s?.apiKey ? maskKey(s.apiKey) : "");
+    const h = getCachedHostStatus();
+    setHostReady(Boolean(h?.hostKeyConfigured) || hasLlmCredentials());
+    setProviders(h?.providers ?? []);
   };
 
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 2000);
+    void fetchHostLlmStatus(true).then((h) => {
+      setHostReady(h.hostKeyConfigured);
+      setProviders(h.providers);
+    });
+    const id = setInterval(() => {
+      refresh();
+      void fetchHostLlmStatus().then((h) => {
+        setHostReady(h.hostKeyConfigured);
+        setProviders(h.providers);
+      });
+    }, 5000);
     return () => clearInterval(id);
   }, []);
 
@@ -63,35 +77,34 @@ export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
         <div className="cg-backdrop" onClick={onClose} aria-hidden />
       ) : null}
 
-      {/* Collapsed rail — reopen control */}
       {!open ? (
         <div className="cg-sidebar-rail">
           <button
             type="button"
-            className="cg-icon-btn huge"
+            className="cg-icon-btn"
             title="Open sidebar"
             aria-label="Open sidebar"
             onClick={onOpen}
           >
-            <IconPanelLeft size={28} />
+            <IconPanelLeft size={20} />
           </button>
           <button
             type="button"
-            className="cg-icon-btn huge"
+            className="cg-icon-btn"
             title="New chat"
             aria-label="New chat"
             onClick={newChat}
           >
-            <IconNewChat size={28} />
+            <IconNewChat size={20} />
           </button>
           <button
             type="button"
-            className="cg-icon-btn huge"
+            className="cg-icon-btn"
             title="Kryptos home"
             aria-label="Home"
             onClick={() => router.push("/chat")}
           >
-            <IconKryptos size={30} />
+            <IconKryptos size={22} />
           </button>
         </div>
       ) : null}
@@ -107,25 +120,25 @@ export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
             title="Kryptos"
             onClick={() => router.push("/chat")}
           >
-            <IconKryptos size={34} />
+            <IconKryptos size={24} />
           </button>
           <div className="cg-side-icons">
             <button
               type="button"
-              className="cg-icon-btn huge"
+              className="cg-icon-btn"
               title="Search chats"
               aria-label="Search"
             >
-              <IconSearch size={26} />
+              <IconSearch size={18} />
             </button>
             <button
               type="button"
-              className="cg-icon-btn huge"
+              className="cg-icon-btn"
               title="Close sidebar"
               aria-label="Close sidebar"
               onClick={onClose}
             >
-              <IconPanelLeft size={26} />
+              <IconPanelLeft size={18} />
             </button>
           </div>
         </div>
@@ -196,7 +209,7 @@ export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
                     if (activeThreadId === t.id) router.push("/chat");
                   }}
                 >
-                  <IconTrash size={20} />
+                  <IconTrash size={16} />
                 </button>
               </div>
             ))
@@ -208,22 +221,22 @@ export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
             <span className="ico">
               <IconKey size={ICON} />
             </span>
-            {keyOk ? "Session key" : "API key"}
+            {hostReady ? "Host API" : "No host key"}
           </Link>
           <div className="cg-promo">
             <strong>
-              {keyOk ? "Session key active" : "API key required"}
+              {hostReady ? "Using host API key" : "Add keys to .env"}
             </strong>
             <p>
-              {keyOk
-                ? `In memory only · ${keyMask}`
-                : "Never saved to disk. Add a key for this tab."}
+              {hostReady
+                ? `Server .env · ${providers.join(", ") || "ready"}. Visitors never enter a key.`
+                : "Set XAI_API_KEY / GROQ_API_KEY / GEMINI_API_KEY in .env and restart dev."}
             </p>
             <Link
               href="/settings"
-              className={`cg-login-btn${keyOk ? " ok" : ""}`}
+              className={`cg-login-btn${hostReady ? " ok" : ""}`}
             >
-              {keyOk ? keyMask : "Add API key"}
+              {hostReady ? "Hackathon mode on" : "How to configure"}
             </Link>
           </div>
         </div>

@@ -1,7 +1,7 @@
 /**
  * Client LLM layer.
- * API keys: only via secure-session (memory). Prefer /api/chat proxy so keys
- * are not sent to third parties from the browser when using server env.
+ * Hackathon default: server .env keys via /api/chat (never sent to the browser).
+ * Optional session key still works as override if host env is empty.
  */
 
 import {
@@ -24,14 +24,60 @@ export {
   setSessionSecrets,
 } from "./secure-session";
 
+export type HostLlmStatus = {
+  hostKeyConfigured: boolean;
+  providers: LlmProviderId[];
+  defaultProvider: LlmProviderId;
+};
+
+let cachedHost: HostLlmStatus | null = null;
+let hostFetchAt = 0;
+
+export async function fetchHostLlmStatus(
+  force = false,
+): Promise<HostLlmStatus> {
+  const now = Date.now();
+  if (!force && cachedHost && now - hostFetchAt < 30_000) return cachedHost;
+  try {
+    const res = await fetch("/api/chat", { method: "GET" });
+    if (!res.ok) {
+      cachedHost = {
+        hostKeyConfigured: false,
+        providers: [],
+        defaultProvider: "xai",
+      };
+    } else {
+      cachedHost = (await res.json()) as HostLlmStatus;
+    }
+  } catch {
+    cachedHost = {
+      hostKeyConfigured: false,
+      providers: [],
+      defaultProvider: "xai",
+    };
+  }
+  hostFetchAt = now;
+  return cachedHost;
+}
+
+export function getCachedHostStatus(): HostLlmStatus | null {
+  return cachedHost;
+}
+
 export function loadLlmSettings(): LlmSettings {
   const runtime = getRuntimeSettings();
   if (runtime) return runtime;
   const prefs = loadPrefs();
-  return { provider: prefs.provider, model: prefs.model };
+  const host = cachedHost;
+  return {
+    provider: prefs.provider || host?.defaultProvider || "xai",
+    model: prefs.model,
+  };
 }
 
+/** True if session key OR host .env is available (after status fetch). */
 export function hasLlmCredentials(settings?: LlmSettings): boolean {
+  if (cachedHost?.hostKeyConfigured) return true;
   if (settings) {
     if (settings.provider === "xai") return Boolean(settings.xaiApiKey?.trim());
     if (settings.provider === "groq") return Boolean(settings.groqApiKey?.trim());
@@ -41,29 +87,25 @@ export function hasLlmCredentials(settings?: LlmSettings): boolean {
   return hasSessionKey();
 }
 
-export function missingLlmMessage(settings?: LlmSettings): string {
-  const s = settings ?? loadLlmSettings();
-  if (s.provider === "xai") {
-    return "Enter your xAI Grok API key (session only — never saved to disk).";
+export function missingLlmMessage(_settings?: LlmSettings): string {
+  if (cachedHost && !cachedHost.hostKeyConfigured && !hasSessionKey()) {
+    return "Host API key not configured. Add XAI_API_KEY (or GROQ/GEMINI) to .env and restart npm run dev.";
   }
-  if (s.provider === "groq") {
-    return "Enter your Groq API key (session only — never saved to disk).";
-  }
-  return "Enter your Gemini API key (session only — never saved to disk).";
+  return "Connecting to host model…";
 }
 
 /**
- * Chat via server proxy. Key is sent only in this HTTPS request body to our
- * own /api/chat (not stored). Prefer server env XAI_API_KEY etc. when set.
+ * Chat via /api/chat. Host .env keys are used server-side — browser never sees them.
  */
 export async function chatCompletion(
   messages: LlmMessage[],
   settings?: LlmSettings,
 ): Promise<string> {
-  const s = settings ?? getRuntimeSettings();
-  if (!s || !hasLlmCredentials(s)) {
-    throw new Error(missingLlmMessage(s ?? undefined));
-  }
+  // Ensure we know whether host key exists
+  await fetchHostLlmStatus();
+
+  const s = settings ?? loadLlmSettings();
+  const session = getRuntimeSettings();
 
   const res = await fetch("/api/chat", {
     method: "POST",
@@ -72,13 +114,14 @@ export async function chatCompletion(
       messages,
       provider: s.provider,
       model: s.model,
-      // One-shot for this request only — API route must not log/store
-      apiKey:
-        s.provider === "xai"
-          ? s.xaiApiKey
-          : s.provider === "groq"
-            ? s.groqApiKey
-            : s.geminiApiKey,
+      // Only send client key if user set a session override (optional)
+      apiKey: session
+        ? session.provider === "xai"
+          ? session.xaiApiKey
+          : session.provider === "groq"
+            ? session.groqApiKey
+            : session.geminiApiKey
+        : undefined,
     }),
   });
 
