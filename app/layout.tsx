@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
-import { Nav } from "@/components/Nav";
+import { Shell } from "@/components/Shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kryptos — What stays hidden stays yours",
+  title: "Kryptos",
   description:
-    "Customizable AI privacy layer with cipher profiles, concealment, and Midnight-anchored private memory.",
+    "Privacy layer for AI — conceal on-device, real models, optional Midnight vault.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="en">
       <body>
-        <Nav />
-        <main>{children}</main>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

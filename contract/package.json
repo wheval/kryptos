@@ -1,0 +1,12 @@
+{
+  "name": "@kryptos/contract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "compact": "compact compile src/kryptos-vault.compact src/managed/kryptos-vault"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.16.0"
+  }
+}

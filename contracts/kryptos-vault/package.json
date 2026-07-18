@@ -1,8 +1,0 @@
-{
-  "name": "@kryptos/vault-contract",
-  "version": "0.1.0",
-  "private": true,
-  "scripts": {
-    "compact": "echo \"Run compactc when toolchain is installed: compactc src/kryptos-vault.compact src/managed/kryptos-vault\" && exit 0"
-  }
-}

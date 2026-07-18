@@ -1,0 +1,99 @@
+// Kryptos Vault — private memory registry + privacy Seals on Midnight
+// Public ledger stores only hashes (content commitment, cipher profile, owner).
+// Full memory plaintext never goes on-chain.
+
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+struct MemoryEntry {
+  contentHash: Bytes<32>,
+  cipherHash: Bytes<32>,
+  ownerHash: Bytes<32>,
+  timestamp: Uint<64>
+}
+
+struct SealEntry {
+  cipherHash: Bytes<32>,
+  sessionHash: Bytes<32>,
+  ownerHash: Bytes<32>,
+  timestamp: Uint<64>
+}
+
+export ledger memories: Map<Uint<64>, MemoryEntry>;
+export ledger seals: Map<Uint<64>, SealEntry>;
+export ledger nextMemoryId: Counter;
+export ledger nextSealId: Counter;
+export ledger totalMemories: Counter;
+export ledger totalSeals: Counter;
+
+// Dummy pads so circuit size meets ProofStation minimum k on preview/preprod
+export ledger _pad0: Uint<64>;
+export ledger _pad1: Uint<64>;
+
+witness localSecretKey(): Bytes<32>;
+
+constructor() {
+  _pad0 = 0;
+  _pad1 = 0;
+}
+
+pure circuit ownerCommitment(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([
+    pad(32, "kryptos:owner:v1"),
+    sk
+  ]);
+}
+
+// Register a memory commitment. Plaintext stays off-chain (local vault).
+export circuit storeMemory(
+  contentHash: Bytes<32>,
+  cipherHash: Bytes<32>,
+  timestamp: Uint<64>
+): [] {
+  const sk = localSecretKey();
+  const owner = ownerCommitment(sk);
+  const id = nextMemoryId;
+  nextMemoryId.increment(1);
+  totalMemories.increment(1);
+
+  const entry = MemoryEntry {
+    contentHash: disclose(contentHash),
+    cipherHash: disclose(cipherHash),
+    ownerHash: disclose(owner),
+    timestamp: disclose(timestamp)
+  };
+  memories.insert(disclose(id as Uint<64>), entry);
+}
+
+// Seal: prove that a privacy Cipher (profile hash) was applied to a session.
+// Public: cipher hash + session hash + owner commitment. Secret key never revealed.
+export circuit sealSession(
+  cipherHash: Bytes<32>,
+  sessionHash: Bytes<32>,
+  timestamp: Uint<64>
+): [] {
+  const sk = localSecretKey();
+  const owner = ownerCommitment(sk);
+  const id = nextSealId;
+  nextSealId.increment(1);
+  totalSeals.increment(1);
+
+  const entry = SealEntry {
+    cipherHash: disclose(cipherHash),
+    sessionHash: disclose(sessionHash),
+    ownerHash: disclose(owner),
+    timestamp: disclose(timestamp)
+  };
+  seals.insert(disclose(id as Uint<64>), entry);
+}
+
+// ZK ownership proof: re-derive ownerHash from witness secret and match entry.
+export circuit verifyOwnership(targetEntryId: Uint<64>): [] {
+  const sk = localSecretKey();
+  const owner = ownerCommitment(sk);
+  const id = disclose(targetEntryId);
+  assert(memories.member(id), "Memory entry not found");
+  const entry = memories.lookup(id);
+  assert(entry.ownerHash == owner, "Not the owner of this memory");
+}

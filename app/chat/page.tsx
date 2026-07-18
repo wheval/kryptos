@@ -1,285 +1,365 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { conceal, hasHighFindings } from "@/lib/conceal/pipeline";
-import type { ConcealResult } from "@/lib/conceal/types";
-import { PRESET_PROFILES } from "@/lib/profiles/presets";
-import type { CipherProfile, ProfileId } from "@/lib/profiles/types";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { conceal, sha256Hex, type ConcealResult } from "@/lib/conceal";
 import {
-  ACTIVE_PROFILE_KEY,
-  PROFILE_STORAGE_KEY,
-} from "@/lib/profiles/types";
+  getActiveCipher,
+  getActiveCipherId,
+  loadCiphers,
+  setActiveCipherId,
+} from "@/lib/profiles/ciphers";
 import {
-  getProvider,
+  chatCompletion,
+  hasLlmCredentials,
   loadLlmSettings,
-  type ChatMessage,
+  missingLlmMessage,
+  purgeLegacyKeyStorage,
+  type LlmMessage,
 } from "@/lib/llm";
-import { addNote, listNotes, type VaultNote } from "@/lib/vault/store";
+import {
+  addMemory,
+  addSeal,
+  selectContext,
+} from "@/lib/vault/local";
+import {
+  createThread,
+  loadMessages,
+  saveMessages,
+  type StoredMessage,
+} from "@/lib/chat/history";
 
-const SAMPLE = `Debug my app. Here's my .env:
+const SUGGESTIONS = [
+  "Help me prepare talking points without exposing client emails or phone numbers.",
+  "Summarize this situation while keeping personal identifiers private.",
+  "Draft a follow-up email — I'll paste details that may contain PII.",
+  "Explain a concept clearly; I'll share work context you should redact.",
+];
 
-OPENAI_API_KEY=sk-abc1234567890xyzabcdefghij
-DATABASE_URL=postgres://admin:s3cret@db.internal:5432/app
+function ChatInner() {
+  const router = useRouter();
+  const search = useSearchParams();
+  const threadId = search.get("id");
 
-Also email the customer alice@acme-demo.com at +1 555-123-4567 about CUS-99821.
-Project Nightshade launch is confidential.`;
-
-export default function ChatPage() {
-  const [profiles, setProfiles] = useState<CipherProfile[]>(PRESET_PROFILES);
-  const [profileId, setProfileId] = useState<ProfileId>("developer");
-  const [draft, setDraft] = useState(SAMPLE);
-  const [result, setResult] = useState<ConcealResult | null>(null);
+  const [ciphers, setCiphers] = useState(loadCiphers());
+  const [cipherId, setCipherId] = useState("everyday");
+  const [prompt, setPrompt] = useState("");
+  const [messages, setMessages] = useState<StoredMessage[]>([]);
+  const [preview, setPreview] = useState<ConcealResult | null>(null);
+  const [useVault, setUseVault] = useState(true);
+  const [autoSeal, setAutoSeal] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [vaultNotes, setVaultNotes] = useState<VaultNote[]>([]);
-  const [injectIds, setInjectIds] = useState<string[]>([]);
-  const [saveTitle, setSaveTitle] = useState("Session note");
-  const [status, setStatus] = useState<string | null>(null);
+  const [llmReady, setLlmReady] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
 
-  const profile = useMemo(
-    () => profiles.find((p) => p.id === profileId) ?? profiles[0],
-    [profiles, profileId]
+  const cipher = useMemo(
+    () => ciphers.find((c) => c.id === cipherId) ?? getActiveCipher(),
+    [ciphers, cipherId],
   );
 
+  const ensureThread = useCallback(() => {
+    if (threadId) return threadId;
+    const t = createThread();
+    router.replace(`/chat?id=${t.id}`);
+    return t.id;
+  }, [threadId, router]);
+
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-      if (raw) setProfiles(JSON.parse(raw));
-      const active = localStorage.getItem(ACTIVE_PROFILE_KEY) as ProfileId | null;
-      if (active) setProfileId(active);
-    } catch {
-      /* ignore */
-    }
-    listNotes().then(setVaultNotes).catch(() => undefined);
+    purgeLegacyKeyStorage();
+    setCiphers(loadCiphers());
+    setCipherId(getActiveCipherId());
+    setLlmReady(hasLlmCredentials(loadLlmSettings()));
   }, []);
 
-  async function runConceal() {
-    setError(null);
-    setStatus(null);
-    const r = await conceal(draft, profile);
-    setResult(r);
+  useEffect(() => {
+    if (!threadId) {
+      setMessages([]);
+      return;
+    }
+    setMessages(loadMessages(threadId));
+  }, [threadId]);
+
+  useEffect(() => {
+    if (prompt.trim()) setPreview(conceal(prompt, cipher));
+    else setPreview(null);
+  }, [prompt, cipher]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, busy]);
+
+  function resizeTa() {
+    const el = taRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }
 
-  async function send() {
+  async function onSend(text?: string) {
+    const raw = (text ?? prompt).trim();
+    if (!raw || busy) return;
+
     setBusy(true);
     setError(null);
-    setStatus(null);
     try {
-      const r = result ?? (await conceal(draft, profile));
-      setResult(r);
-      if (profile.mode === "block" && hasHighFindings(r)) {
-        setError("Block mode: approve/remove high findings before send.");
-        setBusy(false);
-        return;
+      const llm = loadLlmSettings();
+      if (!hasLlmCredentials(llm)) {
+        throw new Error(missingLlmMessage(llm));
       }
 
-      let userContent = r.cleaned;
-      if (injectIds.length) {
-        const selected = vaultNotes.filter((n) => injectIds.includes(n.id));
-        if (selected.length) {
-          const block = selected
-            .map((n) => `### ${n.title}\n${n.body}`)
-            .join("\n\n");
-          userContent =
-            `[Private vault context — user-allowed notes]\n${block}\n\n---\n\n${userContent}`;
+      const id = ensureThread();
+      const result = conceal(raw, cipher);
+      setPreview(result);
+
+      let systemExtra = "";
+      if (useVault) {
+        const ctx = selectContext(result.redacted, 3);
+        if (ctx.length) {
+          systemExtra =
+            "\n\nPrivate vault context (user-owned):\n" +
+            ctx.map((m, i) => `${i + 1}. [${m.title}] ${m.content}`).join("\n");
         }
       }
 
-      const nextMessages: ChatMessage[] = [
-        ...messages,
+      const llmMessages: LlmMessage[] = [
         {
           role: "system",
           content:
-            "You are a helpful assistant. The user may send cryptonyms like [CRYPTO:…]. Do not ask them to reveal the originals.",
+            "You are a helpful assistant. The user prompt was privacy-filtered by Kryptos. Placeholders like [KRYPTOS:…] hide sensitive data. Do not ask for raw secrets." +
+            systemExtra,
         },
-        { role: "user", content: userContent },
+        { role: "user", content: result.redacted },
       ];
 
-      const settings = loadLlmSettings();
-      const provider = getProvider(settings.provider, settings.groqKey);
-      const reply = await provider.complete(nextMessages);
-      setMessages([
-        ...messages,
-        { role: "user", content: userContent },
-        { role: "assistant", content: reply },
-      ]);
-      setStatus(`Sent via ${provider.label}. Model only saw the cleaned prompt.`);
+      const userMsg: StoredMessage = {
+        id: `u-${Date.now()}`,
+        role: "user",
+        content: raw,
+        redacted: result.redacted,
+        matchCount: result.matches.length,
+        createdAt: Date.now(),
+      };
+
+      const next = [...loadMessages(id), userMsg];
+      setMessages(next);
+      saveMessages(id, next);
+      setPrompt("");
+      if (taRef.current) {
+        taRef.current.style.height = "auto";
+      }
+
+      const reply = await chatCompletion(llmMessages, llm);
+      const asst: StoredMessage = {
+        id: `a-${Date.now()}`,
+        role: "assistant",
+        content: reply,
+        createdAt: Date.now(),
+      };
+      const withAsst = [...next, asst];
+      setMessages(withAsst);
+      saveMessages(id, withAsst);
+
+      if (autoSeal) {
+        const sessionHash = await sha256Hex(
+          result.redacted + "|" + result.cipherHashPreview + "|" + Date.now(),
+        );
+        await addSeal({
+          cipherId: cipher.id,
+          cipherHash: result.cipherHashPreview,
+          sessionHash,
+        });
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(String(e));
+    } finally {
+      setBusy(false);
+      setLlmReady(hasLlmCredentials(loadLlmSettings()));
+    }
+  }
+
+  async function saveLastToVault() {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const lastAsst = [...messages].reverse().find((m) => m.role === "assistant");
+    if (!lastUser) return;
+    setBusy(true);
+    try {
+      const content = `Q: ${lastUser.redacted ?? lastUser.content}\nA: ${lastAsst?.content ?? ""}`;
+      await addMemory({
+        title: `Chat ${new Date().toLocaleString()}`,
+        content: content.slice(0, 4000),
+        cipherId: cipher.id,
+        cipherHash: preview?.cipherHashPreview ?? cipher.id,
+      });
+    } catch (e) {
+      setError(String(e));
     } finally {
       setBusy(false);
     }
   }
 
-  async function saveToVault() {
-    if (!result) {
-      setError("Run Conceal first.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      // Prefer a short sanitized summary, not the full original
-      const body =
-        messages.filter((m) => m.role === "assistant").slice(-1)[0]?.content ||
-        result.cleaned.slice(0, 500);
-      const note = await addNote({
-        title: saveTitle || "Note",
-        body,
-        profileId: profile.id,
-        profileHash: result.profileHash,
-      });
-      const notes = await listNotes();
-      setVaultNotes(notes);
-      setStatus(
-        `Saved to vault (entry #${note.chainEntryId}${note.mockOnChain ? ", mock chain" : ""}).`
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const empty = messages.length === 0;
 
   return (
-    <div>
-      <h1>Protected chat</h1>
-      <p className="muted">
-        Conceal runs locally. The model only receives cleaned text (+ optional vault notes you
-        allow).
-      </p>
+    <>
+      <div className="gpt-messages">
+        {empty ? (
+          <div className="gpt-empty">
+            <div
+              className="gpt-avatar"
+              style={{ width: 48, height: 48, fontSize: "1.1rem" }}
+            >
+              K
+            </div>
+            <h1>What can I help with?</h1>
+            <p>
+              Kryptos conceals sensitive details on your device before the model
+              sees them. API keys stay in memory only — never localStorage.
+            </p>
+            {!llmReady ? (
+              <div className="gpt-alert error" style={{ maxWidth: "28rem" }}>
+                {missingLlmMessage()}{" "}
+                <a href="/settings" style={{ textDecoration: "underline" }}>
+                  Settings
+                </a>
+              </div>
+            ) : null}
+            <div className="gpt-suggestions">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="gpt-suggestion"
+                  onClick={() => void onSend(s)}
+                  disabled={busy || !llmReady}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="gpt-messages-inner">
+            {messages.map((m) => (
+              <div key={m.id} className={`gpt-msg ${m.role}`}>
+                <div className="gpt-msg-avatar">
+                  {m.role === "user" ? "You" : "K"}
+                </div>
+                <div>
+                  <div className="gpt-msg-body">
+                    {m.role === "user" && m.redacted ? m.redacted : m.content}
+                  </div>
+                  {m.role === "user" && m.matchCount != null ? (
+                    <div className="gpt-msg-meta">
+                      {m.matchCount} field(s) concealed · cipher {cipher.name}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+            {busy ? (
+              <div className="gpt-msg assistant">
+                <div className="gpt-msg-avatar">K</div>
+                <div className="gpt-msg-body muted">Thinking…</div>
+              </div>
+            ) : null}
+            <div ref={bottomRef} />
+          </div>
+        )}
+      </div>
 
-      <div className="card">
-        <div className="row">
-          <div style={{ flex: 1, minWidth: 180 }}>
-            <label>Cipher profile</label>
+      <div className="gpt-composer-wrap">
+        {error ? <div className="gpt-alert error">{error}</div> : null}
+
+        <div className="gpt-toolbar">
+          <label className="gpt-chip active">
             <select
-              value={profileId}
+              value={cipherId}
               onChange={(e) => {
-                const id = e.target.value as ProfileId;
-                setProfileId(id);
-                localStorage.setItem(ACTIVE_PROFILE_KEY, id);
-                setResult(null);
+                setCipherId(e.target.value);
+                setActiveCipherId(e.target.value);
               }}
             >
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
+              {ciphers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
                 </option>
               ))}
             </select>
-          </div>
-          <div style={{ flex: 2 }}>
-            <label className="muted">{profile.description}</label>
-            <div className="row">
-              <span className="badge">{profile.mode} mode</span>
-              {profile.detectors.map((d) => (
-                <span key={d} className="badge">
-                  {d}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {vaultNotes.length > 0 && (
-        <div className="card">
-          <h3>Inject vault context</h3>
-          <p className="muted">Select notes to attach after concealment.</p>
-          {vaultNotes.map((n) => (
-            <label key={n.id} style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-              <input
-                type="checkbox"
-                checked={injectIds.includes(n.id)}
-                onChange={(e) => {
-                  setInjectIds((ids) =>
-                    e.target.checked ? [...ids, n.id] : ids.filter((x) => x !== n.id)
-                  );
-                }}
-                style={{ width: "auto" }}
-              />
-              <span>
-                {n.title}{" "}
-                <span className="badge">{n.mockOnChain ? "mock" : "chain"}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      )}
-
-      <div className="card">
-        <label>Your prompt (may contain secrets)</label>
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <div className="row" style={{ marginTop: "0.75rem" }}>
-          <button type="button" onClick={runConceal}>
-            Conceal
+          </label>
+          <button
+            type="button"
+            className={`gpt-chip${useVault ? " active" : ""}`}
+            onClick={() => setUseVault((v) => !v)}
+          >
+            Vault context {useVault ? "on" : "off"}
           </button>
-          <button type="button" className="primary" disabled={busy} onClick={send}>
-            {busy ? "Working…" : "Conceal & send"}
+          <button
+            type="button"
+            className={`gpt-chip${autoSeal ? " active" : ""}`}
+            onClick={() => setAutoSeal((v) => !v)}
+          >
+            Auto-seal {autoSeal ? "on" : "off"}
           </button>
-          <button type="button" className="ghost" onClick={() => setDraft(SAMPLE)}>
-            Load sample
-          </button>
-        </div>
-      </div>
-
-      {result && (
-        <div className="card">
-          <h3>
-            Findings{" "}
-            <span className="badge">{result.findings.length}</span>
-          </h3>
-          {result.findings.length === 0 ? (
-            <p className="muted">No matches for this profile.</p>
-          ) : (
-            <div className="findings">
-              {result.findings.map((f) => (
-                <div key={f.id} className="finding">
-                  <span className={`badge ${f.severity}`}>{f.severity}</span> {f.label}:{" "}
-                  <code>{f.original.slice(0, 48)}</code> → {f.cryptonym}
-                </div>
-              ))}
-            </div>
-          )}
-          <h3 style={{ marginTop: "1rem" }}>Cleaned prompt (model will see this)</h3>
-          <textarea readOnly value={result.cleaned} />
-          <p className="muted" style={{ fontSize: "0.8rem" }}>
-            profileHash: {result.profileHash.slice(0, 16)}…
-          </p>
-        </div>
-      )}
-
-      {messages.length > 0 && (
-        <div className="card">
-          <h3>Conversation</h3>
-          <div className="messages">
-            {messages
-              .filter((m) => m.role !== "system")
-              .map((m, i) => (
-                <div key={i} className={`msg ${m.role}`}>
-                  <div className="role">{m.role}</div>
-                  {m.content}
-                </div>
-              ))}
-          </div>
-          <div className="row" style={{ marginTop: "0.75rem" }}>
-            <input
-              style={{ maxWidth: 220 }}
-              value={saveTitle}
-              onChange={(e) => setSaveTitle(e.target.value)}
-              placeholder="Note title"
-            />
-            <button type="button" disabled={busy} onClick={saveToVault}>
-              Save reply to vault
+          {messages.length > 0 ? (
+            <button
+              type="button"
+              className="gpt-chip"
+              disabled={busy}
+              onClick={() => void saveLastToVault()}
+            >
+              Save to vault
             </button>
-          </div>
+          ) : null}
+          {preview && preview.matches.length > 0 ? (
+            <span className="gpt-chip" style={{ cursor: "default" }}>
+              {preview.matches.length} to conceal
+            </span>
+          ) : null}
         </div>
-      )}
 
-      {error && <p className="error">{error}</p>}
-      {status && <p className="success">{status}</p>}
-    </div>
+        <div className="gpt-composer">
+          <textarea
+            ref={taRef}
+            rows={1}
+            placeholder="Message Kryptos…"
+            value={prompt}
+            disabled={busy}
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              resizeTa();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void onSend();
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="gpt-send"
+            disabled={busy || !prompt.trim() || !llmReady}
+            aria-label="Send"
+            onClick={() => void onSend()}
+          >
+            ↑
+          </button>
+        </div>
+        <p className="gpt-footer-note">
+          Kryptos can make mistakes. Sensitive data is redacted locally before
+          the model. Keys are session-only (not stored on disk).
+        </p>
+      </div>
+    </>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense fallback={<div className="gpt-messages" />}>
+      <ChatInner />
+    </Suspense>
   );
 }

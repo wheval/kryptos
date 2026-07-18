@@ -1,24 +1,24 @@
-/**
- * Copy compiled ZK keys from contract build → public/zk/kryptos-vault
- * Run after `npm run compact` succeeds with real Compact compiler.
- */
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(__dirname, "..");
-const src = path.join(
-  root,
-  "contracts/kryptos-vault/src/managed/kryptos-vault"
-);
-const dest = path.join(root, "public/zk/kryptos-vault");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const src = join(root, "contract/src/managed/kryptos-vault");
+const dest = join(root, "public/zk/kryptos-vault");
 
-if (!fs.existsSync(src)) {
-  console.log("No managed output yet — skip sync. Compile Compact first.");
+if (!existsSync(src)) {
+  console.warn(
+    "[sync:assets] No compiled contract at contract/src/managed/kryptos-vault — run `npm run compact` first.",
+  );
   process.exit(0);
 }
 
-fs.mkdirSync(dest, { recursive: true });
-fs.cpSync(src, dest, { recursive: true });
-console.log("Synced ZK assets → public/zk/kryptos-vault");
+rmSync(dest, { recursive: true, force: true });
+mkdirSync(dest, { recursive: true });
+for (const dir of ["keys", "zkir"]) {
+  const from = join(src, dir);
+  if (existsSync(from)) {
+    cpSync(from, join(dest, dir), { recursive: true });
+  }
+}
+console.log("[sync:assets] ZK assets → public/zk/kryptos-vault/");

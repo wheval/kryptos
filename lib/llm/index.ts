@@ -1,26 +1,90 @@
-import { createGroqProvider } from "./groq";
-import { mockProvider } from "./mock";
-import type { LlmProvider, LlmProviderId } from "./types";
-import { LLM_KEY_STORAGE, LLM_PROVIDER_STORAGE } from "./types";
+/**
+ * Client LLM layer.
+ * API keys: only via secure-session (memory). Prefer /api/chat proxy so keys
+ * are not sent to third parties from the browser when using server env.
+ */
 
-export type { ChatMessage, LlmProvider, LlmProviderId } from "./types";
-export { LLM_KEY_STORAGE, LLM_PROVIDER_STORAGE } from "./types";
+import {
+  getRuntimeSettings,
+  hasSessionKey,
+  loadPrefs,
+} from "./secure-session";
+import type { LlmMessage, LlmProviderId, LlmSettings } from "./types";
 
-export function getProvider(id: LlmProviderId, groqKey?: string): LlmProvider {
-  if (id === "groq") return createGroqProvider(groqKey ?? "");
-  return mockProvider;
+export type { LlmMessage, LlmProviderId, LlmSettings };
+export {
+  clearSessionSecrets,
+  getRuntimeSettings,
+  getSessionSecrets,
+  hasSessionKey,
+  loadPrefs,
+  maskKey,
+  purgeLegacyKeyStorage,
+  savePrefs,
+  setSessionSecrets,
+} from "./secure-session";
+
+export function loadLlmSettings(): LlmSettings {
+  const runtime = getRuntimeSettings();
+  if (runtime) return runtime;
+  const prefs = loadPrefs();
+  return { provider: prefs.provider, model: prefs.model };
 }
 
-export function loadLlmSettings(): { provider: LlmProviderId; groqKey: string } {
-  if (typeof window === "undefined") {
-    return { provider: "mock", groqKey: "" };
+export function hasLlmCredentials(settings?: LlmSettings): boolean {
+  if (settings) {
+    if (settings.provider === "xai") return Boolean(settings.xaiApiKey?.trim());
+    if (settings.provider === "groq") return Boolean(settings.groqApiKey?.trim());
+    if (settings.provider === "gemini")
+      return Boolean(settings.geminiApiKey?.trim());
   }
-  const provider = (localStorage.getItem(LLM_PROVIDER_STORAGE) as LlmProviderId) || "mock";
-  const groqKey = localStorage.getItem(LLM_KEY_STORAGE) || "";
-  return { provider, groqKey };
+  return hasSessionKey();
 }
 
-export function saveLlmSettings(provider: LlmProviderId, groqKey: string) {
-  localStorage.setItem(LLM_PROVIDER_STORAGE, provider);
-  localStorage.setItem(LLM_KEY_STORAGE, groqKey);
+export function missingLlmMessage(settings?: LlmSettings): string {
+  const s = settings ?? loadLlmSettings();
+  if (s.provider === "xai") {
+    return "Enter your xAI Grok API key (session only — never saved to disk).";
+  }
+  if (s.provider === "groq") {
+    return "Enter your Groq API key (session only — never saved to disk).";
+  }
+  return "Enter your Gemini API key (session only — never saved to disk).";
+}
+
+/**
+ * Chat via server proxy. Key is sent only in this HTTPS request body to our
+ * own /api/chat (not stored). Prefer server env XAI_API_KEY etc. when set.
+ */
+export async function chatCompletion(
+  messages: LlmMessage[],
+  settings?: LlmSettings,
+): Promise<string> {
+  const s = settings ?? getRuntimeSettings();
+  if (!s || !hasLlmCredentials(s)) {
+    throw new Error(missingLlmMessage(s ?? undefined));
+  }
+
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messages,
+      provider: s.provider,
+      model: s.model,
+      // One-shot for this request only — API route must not log/store
+      apiKey:
+        s.provider === "xai"
+          ? s.xaiApiKey
+          : s.provider === "groq"
+            ? s.groqApiKey
+            : s.geminiApiKey,
+    }),
+  });
+
+  const data = (await res.json()) as { content?: string; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Chat failed (${res.status})`);
+  }
+  return data.content?.trim() || "(empty response)";
 }

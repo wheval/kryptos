@@ -1,125 +1,209 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PRESET_PROFILES } from "@/lib/profiles/presets";
-import type { CipherProfile, ConcealMode, DetectorKind } from "@/lib/profiles/types";
+import type { CipherConfig, ConcealCategory, Depth } from "@/lib/conceal";
 import {
-  ACTIVE_PROFILE_KEY,
-  PROFILE_STORAGE_KEY,
-} from "@/lib/profiles/types";
-import { hashProfile } from "@/lib/profiles/hash";
+  getActiveCipherId,
+  loadCiphers,
+  resetCiphers,
+  saveCiphers,
+  setActiveCipherId,
+  upsertCipher,
+} from "@/lib/profiles/ciphers";
+
+const ALL_CATEGORIES: ConcealCategory[] = [
+  "env",
+  "api_key",
+  "private_key",
+  "jwt",
+  "connection_string",
+  "email",
+  "phone",
+  "ssn",
+  "credit_card",
+  "ip",
+  "custom",
+  "company",
+];
 
 export default function ProfilesPage() {
-  const [profiles, setProfiles] = useState<CipherProfile[]>(PRESET_PROFILES);
-  const [active, setActive] = useState(profiles[0].id);
-  const [hashes, setHashes] = useState<Record<string, string>>({});
+  const [ciphers, setCiphers] = useState<CipherConfig[]>([]);
+  const [active, setActive] = useState("everyday");
+  const [editId, setEditId] = useState("custom");
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-      if (raw) setProfiles(JSON.parse(raw));
-      const a = localStorage.getItem(ACTIVE_PROFILE_KEY);
-      if (a) setActive(a as CipherProfile["id"]);
-    } catch {
-      /* ignore */
-    }
+    setCiphers(loadCiphers());
+    setActive(getActiveCipherId());
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      const h: Record<string, string> = {};
-      for (const p of profiles) h[p.id] = await hashProfile(p);
-      setHashes(h);
-    })();
-  }, [profiles]);
+  const editing = ciphers.find((c) => c.id === editId) ?? ciphers[0];
 
-  function persist(next: CipherProfile[]) {
-    setProfiles(next);
-    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
+  function updateEditing(patch: Partial<CipherConfig>) {
+    if (!editing) return;
+    const next = { ...editing, ...patch };
+    upsertCipher(next);
+    setCiphers(loadCiphers());
   }
 
-  function update(id: string, patch: Partial<CipherProfile>) {
-    persist(profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-  }
-
-  const current = profiles.find((p) => p.id === active) ?? profiles[0];
-
-  function toggleDetector(d: DetectorKind) {
-    const has = current.detectors.includes(d);
-    const detectors = has
-      ? current.detectors.filter((x) => x !== d)
-      : [...current.detectors, d];
-    update(current.id, { detectors });
+  function toggleCategory(cat: ConcealCategory) {
+    if (!editing) return;
+    const has = editing.categories.includes(cat);
+    const categories = has
+      ? editing.categories.filter((c) => c !== cat)
+      : [...editing.categories, cat];
+    updateEditing({ categories });
   }
 
   return (
-    <div>
-      <h1>Cipher profiles</h1>
-      <p className="muted">
-        Define what privacy feels like for you — env files, customer data, custom words.
+    <div className="gpt-page">
+      <div className="gpt-page-inner">
+      <h1>Ciphers</h1>
+      <p className="sub">
+        Privacy profiles for all-round AI use — everyday chat, work, sensitive
+        topics, or fully custom rules.
       </p>
 
-      <div className="row" style={{ marginBottom: "1rem" }}>
-        {profiles.map((p) => (
+      <div className="grid-2">
+        <div className="stack">
+          {ciphers.map((c) => (
+            <div
+              key={c.id}
+              className={`cipher-card${active === c.id ? " active" : ""}`}
+              onClick={() => {
+                setActive(c.id);
+                setActiveCipherId(c.id);
+                setEditId(c.id);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setActive(c.id);
+                  setActiveCipherId(c.id);
+                  setEditId(c.id);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+            >
+              <div className="row" style={{ justifyContent: "space-between" }}>
+                <h4>{c.name}</h4>
+                {active === c.id ? <span className="pill ok">active</span> : null}
+              </div>
+              <p>{c.description}</p>
+              <p className="mono" style={{ marginTop: "0.5rem" }}>
+                depth={c.depth} · {c.categories.length} categories ·{" "}
+                {c.wordList.length} words
+              </p>
+            </div>
+          ))}
           <button
-            key={p.id}
             type="button"
-            className={p.id === active ? "primary" : undefined}
+            className="btn"
             onClick={() => {
-              setActive(p.id);
-              localStorage.setItem(ACTIVE_PROFILE_KEY, p.id);
+              resetCiphers();
+              setCiphers(loadCiphers());
+              setActive("developer");
             }}
           >
-            {p.name}
+            Reset presets
           </button>
-        ))}
+        </div>
+
+        {editing ? (
+          <div className="card stack">
+            <h2>Edit · {editing.name}</h2>
+            <label className="field">
+              Name
+              <input
+                type="text"
+                value={editing.name}
+                onChange={(e) => updateEditing({ name: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              Description
+              <input
+                type="text"
+                value={editing.description}
+                onChange={(e) => updateEditing({ description: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              Depth
+              <select
+                value={editing.depth}
+                onChange={(e) =>
+                  updateEditing({ depth: e.target.value as Depth })
+                }
+              >
+                <option value="surface">Surface</option>
+                <option value="balanced">Balanced</option>
+                <option value="deep">Deep</option>
+              </select>
+            </label>
+            <div>
+              <div className="muted" style={{ fontSize: "0.8rem", marginBottom: "0.4rem" }}>
+                Categories
+              </div>
+              <div className="row">
+                {ALL_CATEGORIES.map((cat) => (
+                  <label
+                    key={cat}
+                    className="pill"
+                    style={{ cursor: "pointer" }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={editing.categories.includes(cat)}
+                      onChange={() => toggleCategory(cat)}
+                    />{" "}
+                    {cat}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <label className="field">
+              Word list (comma-separated)
+              <input
+                type="text"
+                value={editing.wordList.join(", ")}
+                onChange={(e) =>
+                  updateEditing({
+                    wordList: e.target.value
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </label>
+            <label className="field">
+              Custom regex (one per line)
+              <textarea
+                value={editing.customPatterns.join("\n")}
+                onChange={(e) =>
+                  updateEditing({
+                    customPatterns: e.target.value
+                      .split("\n")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                saveCiphers(loadCiphers());
+                setActiveCipherId(editing.id);
+                setActive(editing.id);
+              }}
+            >
+              Save & set active
+            </button>
+          </div>
+        ) : null}
       </div>
-
-      <div className="card">
-        <h2>{current.name}</h2>
-        <p className="muted">{current.description}</p>
-
-        <label>Mode</label>
-        <select
-          value={current.mode}
-          onChange={(e) => update(current.id, { mode: e.target.value as ConcealMode })}
-        >
-          <option value="review">Review before send</option>
-          <option value="auto">Auto (still shows findings)</option>
-          <option value="block">Block if high findings</option>
-        </select>
-
-        <h3>Detectors</h3>
-        {(["env", "pii", "custom"] as DetectorKind[]).map((d) => (
-          <label key={d} style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-            <input
-              type="checkbox"
-              checked={current.detectors.includes(d)}
-              onChange={() => toggleDetector(d)}
-              style={{ width: "auto" }}
-            />
-            {d === "env" && "Env & secrets (.env, API keys, PEM, URIs)"}
-            {d === "pii" && "Customer / PII (email, phone, IDs)"}
-            {d === "custom" && "Custom word list"}
-          </label>
-        ))}
-
-        <label style={{ marginTop: "1rem" }}>Custom words (comma-separated)</label>
-        <input
-          value={current.customWords.join(", ")}
-          onChange={(e) =>
-            update(current.id, {
-              customWords: e.target.value
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean),
-            })
-          }
-        />
-
-        <p className="muted" style={{ marginTop: "1rem", fontSize: "0.8rem" }}>
-          profileHash: {hashes[current.id]?.slice(0, 24) ?? "…"}…
-        </p>
       </div>
     </div>
   );

@@ -1,118 +1,108 @@
 # Kryptos
 
-**What stays hidden stays yours.**
+**Tagline:** *What the model never sees.* · *Hidden by default. Shared by choice.*
 
-Customizable AI privacy layer: **cipher profiles**, local **concealment**, **private memory** anchored on [Midnight](https://midnight.network), and simple **ownership proofs**.
+All-round **privacy layer for AI** (chat, work, sensitive topics — not a “.env tool”).
 
-Built for the **MLH Midnight Hackathon — AI Track**.
+1. **Ciphers** — you define privacy (Everyday, Work, Sensitive, Custom…)
+2. **Protected chat** — conceal on-device → **real** LLM (Groq / Gemini free)
+3. **Vault** — private memory across sessions
+4. **Seals** — proof a privacy profile was applied (local always; Midnight optional)
 
-| | |
-|--|--|
-| Repo | https://github.com/wheval/kryptos |
-| Docs | [`docs/`](./docs/) — product brief, PRD, architecture, MVP plan |
-| Stack | Next.js · TypeScript · Compact · Midnight (mock → live) |
+---
+
+## Direct answers
+
+### Mock LLM?
+
+**Removed.** Chat needs a real key: **xAI Grok**, **Groq**, or **Gemini**.
+
+### Are API keys stored securely?
+
+**Not in localStorage.** Keys live only in **tab memory** (RAM) and are sent only to our `/api/chat` proxy. Closing the tab clears them. Prefer server env `XAI_API_KEY` / `GROQ_API_KEY` / `GEMINI_API_KEY` (see `.env.example`) so the browser never sees the key.
+
+### Do users need a wallet?
+
+| Feature | Wallet? |
+|---------|---------|
+| Ciphers + conceal | No |
+| Protected chat | No (API key only) |
+| Local vault + local seals | No |
+| On-chain memory / seal on Midnight | **Yes** (1AM), after you deploy |
+
+Daily product = AI privacy without web3. Midnight is the **optional** ownership/proof layer.
+
+### Is the contract deployed?
+
+**No.** Only source exists:
+
+`contract/src/kryptos-vault.compact`
+
+You (or the demo host) must: install Compact → compile → sync ZK assets → Connect 1AM → **Deploy vault** in the app.
+
+### Why did it feel “env-focused”?
+
+Early hackathon sample used a `.env` prompt. The product is **all-round AI privacy**. Presets are now Everyday / Work / Sensitive / Builder (optional) / Custom.
 
 ---
 
 ## Quick start
 
 ```bash
+cd kryptos
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+1. **Settings** → free [Groq](https://console.groq.com/keys) or [Gemini](https://aistudio.google.com/apikey) key  
+2. **Protected chat** → send the sample (client/PII style)  
+3. **Ciphers** → tune for your life, not just code  
 
-- **Chat** works offline with the **Mock** LLM (Settings → Mock).  
-- Optional: add a free [Groq](https://console.groq.com) key in Settings.  
-- **Vault** uses **mock chain mode** until Compact + 1AM are wired (see below).
+---
+
+## Get Compact (for on-chain later)
+
+**Git Bash / WSL / macOS / Linux:**
 
 ```bash
-npm test          # conceal pipeline fixtures
+curl --proto '=https' --tlsv1.2 -LsSf \
+  https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
+
+# refresh PATH (adjust for your shell)
+export PATH="$HOME/.compact/bin:$PATH"
+# or: source ~/.bashrc / ~/.zshrc
+
+compact update
+compact --version
 ```
 
----
+**Windows (PowerShell):** use **WSL** or **Git Bash** for the installer above. Native Windows support may vary — WSL is the reliable path.
 
-## Demo script (≤3 min)
-
-1. Open **Profiles** → confirm **Developer** (env + PII).  
-2. **Chat** → sample prompt already has fake `.env` + email.  
-3. Click **Conceal** → review `[CRYPTO:…]` cryptonyms.  
-4. **Conceal & send** (Mock LLM).  
-5. **Save reply to vault**.  
-6. **Vault** → **Prove ownership** (mock ZK attestation).  
-7. New chat → check a vault note under **Inject vault context**.
-
----
-
-## What privacy means here
-
-| Zone | What happens |
-|------|----------------|
-| **Local** | Conceal engine, drafts, LLM key, AES-encrypted notes |
-| **Model** | Only the **cleaned** prompt (+ notes you inject) — residual leakage possible |
-| **Midnight** | `contentCommit`, `profileHash`, `ownerHash` — not plaintext secrets |
-
-We do **not** claim zero leakage to the model. We claim **customizable reduction + user-owned memory + proofs**.
-
----
-
-## Cipher profiles
-
-- **Developer** — `.env`, API keys, PEM, DB URIs  
-- **Customer** — email, phone, customer IDs  
-- **Custom** — your word list  
-
-See `lib/conceal/` and `lib/profiles/`.
-
----
-
-## Midnight contract
-
-Source: `contracts/kryptos-vault/src/kryptos-vault.compact`
-
-Circuits:
-
-- `storeMemory(profileHash, contentCommit, createdAt)`  
-- `proveOwnership(entryId)`  
-- `ownerCommitment(sk)` via `persistentHash` + domain `kryptos:owner:`
-
-MVP UI uses **mock mode** (`lib/midnight/mock.ts`) so judges can demo without a proof server. Live path: MidSkills leaderboard/locker patterns + 1AM on **preprod**.
+Then:
 
 ```bash
-# When Compact is installed:
 npm run compact
 npm run sync:assets
+npm run dev
 ```
+
+Vault → Connect 1AM (preprod) → Deploy vault.
+
+Also see: [Midnight docs](https://docs.midnight.network) · [1AM wallet](https://1am.dev)
 
 ---
 
-## Project layout
+## Scripts
 
-```
-app/                 # Next.js pages (chat, vault, profiles, settings)
-components/
-lib/conceal/         # detectors + pipeline
-lib/profiles/        # cipher profiles
-lib/llm/             # mock + Groq adapters
-lib/vault/           # local encrypt + store
-lib/midnight/        # mock (live glue next)
-contracts/kryptos-vault/
-docs/                # PRD + architecture + build plan
-```
-
----
-
-## Devpost blurb
-
-**Title:** Kryptos — Customizable AI privacy + private memory on Midnight  
-
-**One-liner:** Kryptos lets you define what must stay hidden, conceals it before any model sees it, stores allowed memory with Midnight commitments, and proves you own that memory — without publishing the secrets.
-
-**Built with:** Next.js, Compact, Midnight, 1AM (target), MidSkills  
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | App at http://localhost:3000 |
+| `npm test` | Conceal unit tests |
+| `npm run compact` | Compile Compact (needs `compact` CLI) |
+| `npm run sync:assets` | ZK keys → `public/zk/kryptos-vault` |
 
 ---
 
 ## License
 
-MIT (or as declared by the author).
+MIT — hackathon demo.

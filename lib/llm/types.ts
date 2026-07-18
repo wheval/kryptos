@@ -1,15 +1,14 @@
-export type ChatMessage = {
+export type LlmMessage = {
   role: "system" | "user" | "assistant";
   content: string;
 };
 
-export type LlmProviderId = "mock" | "groq";
+export type LlmProviderId = "xai" | "groq" | "gemini";
 
-export interface LlmProvider {
-  id: LlmProviderId;
-  label: string;
-  complete(messages: ChatMessage[]): Promise<string>;
-}
-
-export const LLM_KEY_STORAGE = "kryptos.llm.groqKey";
-export const LLM_PROVIDER_STORAGE = "kryptos.llm.provider";
+export type LlmSettings = {
+  provider: LlmProviderId;
+  xaiApiKey?: string;
+  groqApiKey?: string;
+  geminiApiKey?: string;
+  model?: string;
+};

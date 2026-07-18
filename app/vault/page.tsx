@@ -1,116 +1,266 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  deleteNote,
-  listNotes,
-  proveNoteOwnership,
-  type VaultNote,
-} from "@/lib/vault/store";
+  deleteMemory,
+  getStoredContractAddress,
+  loadMemories,
+  loadSeals,
+  setStoredContractAddress,
+  type VaultMemory,
+  type VaultSeal,
+} from "@/lib/vault/local";
+import {
+  detectWallet,
+  createConnectedSession,
+  type ConnectedSession,
+} from "@/lib/midnight/session";
+import {
+  deployVault,
+  probeZkAssets,
+  sealSessionOnChain,
+  storeMemoryOnChain,
+} from "@/lib/vault/chain";
+import { sha256Hex } from "@/lib/conceal";
 
 export default function VaultPage() {
-  const [notes, setNotes] = useState<VaultNote[]>([]);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [memories, setMemories] = useState<VaultMemory[]>([]);
+  const [seals, setSeals] = useState<VaultSeal[]>([]);
+  const [session, setSession] = useState<ConnectedSession | null>(null);
+  const [contract, setContract] = useState<string | null>(null);
+  const [zkReady, setZkReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
-  async function refresh() {
-    setNotes(await listNotes());
-  }
-
-  useEffect(() => {
-    refresh().catch(() => undefined);
+  const refresh = useCallback(() => {
+    setMemories(loadMemories());
+    setSeals(loadSeals());
+    setContract(getStoredContractAddress());
   }, []);
 
-  async function onProve(note: VaultNote) {
+  useEffect(() => {
+    refresh();
+    void probeZkAssets().then(setZkReady);
+  }, [refresh]);
+
+  async function onConnect() {
     setBusy(true);
-    setMsg(null);
+    setError(null);
     try {
-      const res = await proveNoteOwnership(note);
-      setMsg(res.message);
+      const wallet = await detectWallet();
+      if (!wallet) {
+        throw new Error(
+          "No Midnight wallet found. Install 1AM (https://1am.dev) and unlock it.",
+        );
+      }
+      const api = await wallet.connect("preprod");
+      const sess = await createConnectedSession(api);
+      setSession(sess);
+      setInfo(`Connected · ${sess.unshieldedAddress.slice(0, 18)}…`);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : String(e));
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDeploy() {
+    if (!session) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const addr = await deployVault(session);
+      setStoredContractAddress(addr);
+      setContract(addr);
+      setInfo(`Vault deployed: ${addr}`);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function mirrorMemory(m: VaultMemory) {
+    if (!session || !contract) {
+      setError("Connect wallet and deploy vault first");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const cipherHash = await sha256Hex(m.cipherHash || m.cipherId);
+      await storeMemoryOnChain(
+        session,
+        contract,
+        m.contentHash,
+        cipherHash,
+        BigInt(Math.floor(m.createdAt / 1000)),
+      );
+      setInfo(`storeMemory submitted for ${m.id}`);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function mirrorSeal(s: VaultSeal) {
+    if (!session || !contract) {
+      setError("Connect wallet and deploy vault first");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const cipherHash = await sha256Hex(s.cipherHash || s.cipherId);
+      await sealSessionOnChain(
+        session,
+        contract,
+        cipherHash,
+        s.sessionHash,
+        BigInt(Math.floor(s.createdAt / 1000)),
+      );
+      setInfo(`sealSession submitted for ${s.id}`);
+    } catch (e) {
+      setError(String(e));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div>
-      <h1>Memory vault</h1>
-      <p className="muted">
-        Note bodies stay encrypted in your browser. Midnight (or mock ledger) holds
-        content commitments + ownership hashes for attestation.
+    <div className="gpt-page">
+      <div className="gpt-page-inner">
+      <h1>Vault & Seals</h1>
+      <p className="sub">
+        Your private AI memory. Local vault works without a wallet. Midnight is
+        optional: only connect 1AM if you want on-chain commitments. The
+        contract is not pre-deployed — you deploy after compiling Compact.
       </p>
 
-      <div className="trust">
-        <div>
-          <strong>Local</strong>
-          AES-GCM encrypted body
+      <div className="card stack" style={{ marginBottom: "1rem" }}>
+        <h2>Midnight</h2>
+        <div className="row">
+          <span className={`pill ${session ? "ok" : "warn"}`}>
+            {session ? "wallet connected" : "wallet offline"}
+          </span>
+          <span className={`pill ${zkReady ? "ok" : "warn"}`}>
+            {zkReady ? "ZK assets present" : "compile contract for on-chain"}
+          </span>
+          {contract ? (
+            <span className="pill mono">{contract.slice(0, 12)}…</span>
+          ) : null}
         </div>
-        <div>
-          <strong>Chain</strong>
-          contentCommit · profileHash · ownerHash
+        <div className="row">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy || !!session}
+            onClick={() => void onConnect()}
+          >
+            Connect 1AM
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={busy || !session}
+            onClick={() => void onDeploy()}
+          >
+            Deploy vault contract
+          </button>
         </div>
-        <div>
-          <strong>Mode</strong>
-          Mock ZK by default — see docs/architecture
-        </div>
+        {!zkReady ? (
+          <div className="alert info">
+            On-chain mode needs Compact compile:{" "}
+            <span className="mono">npm run compact && npm run sync:assets</span>
+            . Local vault + seals work without it.
+          </div>
+        ) : null}
+        {error ? <div className="alert error">{error}</div> : null}
+        {info ? <div className="alert info">{info}</div> : null}
       </div>
 
-      {notes.length === 0 ? (
-        <div className="card">
-          <p className="muted">
-            No notes yet. Use <a href="/chat">Protected chat</a> → Save reply to vault.
-          </p>
+      <div className="grid-2">
+        <div className="card stack">
+          <h2>Memories ({memories.length})</h2>
+          {memories.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>
+              Save from Protected Chat to populate the vault.
+            </p>
+          ) : (
+            memories.map((m) => (
+              <div key={m.id} className="cipher-card" style={{ cursor: "default" }}>
+                <h4>{m.title}</h4>
+                <p className="mono" style={{ marginBottom: "0.5rem" }}>
+                  {m.contentHash.slice(0, 16)}… · {m.cipherId}
+                </p>
+                <p style={{ maxHeight: 72, overflow: "hidden" }}>{m.content}</p>
+                <div className="row" style={{ marginTop: "0.6rem" }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy || !session || !contract}
+                    onClick={() => void mirrorMemory(m)}
+                  >
+                    Commit hash on-chain
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      deleteMemory(m.id);
+                      refresh();
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </div>
-      ) : (
-        notes.map((n) => (
-          <div key={n.id} className="card">
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <h3 style={{ margin: 0 }}>{n.title}</h3>
-              <span className="badge">{n.mockOnChain ? "mock chain" : "chain"}</span>
-            </div>
-            <p className="muted" style={{ fontSize: "0.85rem" }}>
-              entry #{n.chainEntryId} · profile {n.profileId} ·{" "}
-              {new Date(n.createdAt).toLocaleString()}
-            </p>
-            <pre
-              style={{
-                whiteSpace: "pre-wrap",
-                fontFamily: "var(--mono)",
-                fontSize: "0.85rem",
-                background: "var(--bg)",
-                padding: "0.75rem",
-                borderRadius: 8,
-                border: "1px solid var(--border)",
-              }}
-            >
-              {n.body}
-            </pre>
-            <p className="muted" style={{ fontSize: "0.75rem" }}>
-              contentCommit: {n.contentCommit.slice(0, 24)}… · profileHash:{" "}
-              {n.profileHash.slice(0, 16)}…
-            </p>
-            <div className="row">
-              <button type="button" className="primary" disabled={busy} onClick={() => onProve(n)}>
-                Prove ownership
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  deleteNote(n.id);
-                  refresh();
-                }}
-              >
-                Delete local
-              </button>
-            </div>
-          </div>
-        ))
-      )}
 
-      {msg && <p className="success">{msg}</p>}
+        <div className="card stack">
+          <h2>Seals ({seals.length})</h2>
+          {seals.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>
+              Seals are created when you chat with auto-seal on.
+            </p>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Cipher</th>
+                  <th>Session</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {seals.map((s) => (
+                  <tr key={s.id}>
+                    <td>{new Date(s.createdAt).toLocaleString()}</td>
+                    <td className="mono">{s.cipherId}</td>
+                    <td className="mono">{s.sessionHash.slice(0, 12)}…</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={busy || !session || !contract}
+                        onClick={() => void mirrorSeal(s)}
+                      >
+                        On-chain
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+      </div>
     </div>
   );
 }
