@@ -159,8 +159,11 @@
     badge.textContent = cfg.enabled
       ? `Kryptos · ${site()} · ON`
       : `Kryptos · OFF`;
-    badge.style.background = cfg.enabled ? "#10a37f" : "#424242";
+    badge.style.background = cfg.enabled ? "#10A37F" : "#1a1a1a";
     badge.style.color = "#fff";
+    badge.style.border = cfg.enabled
+      ? "1px solid #5EEAD4"
+      : "1px solid #333";
   }
 
   // Intercept Enter (without shift) and common Send buttons

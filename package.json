@@ -12,7 +12,8 @@
     "sync:assets": "node scripts/sync-zk-assets.mjs",
     "postinstall": "npm install --prefix contract --ignore-scripts || true",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "brand": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "0.16.0",

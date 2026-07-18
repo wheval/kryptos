@@ -17,7 +17,6 @@ import { useEffect, useState } from "react";
 import {
   IconCiphers,
   IconKey,
-  IconKryptos,
   IconNewChat,
   IconPanelLeft,
   IconSearch,
@@ -25,6 +24,7 @@ import {
   IconTrash,
   IconVault,
 } from "./Icons";
+import { KryptosLogo } from "./KryptosLogo";
 
 type Props = {
   open: boolean;
@@ -100,11 +100,11 @@ export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
           <button
             type="button"
             className="cg-icon-btn"
-            title="Kryptos home"
+            title="Kryptos dashboard"
             aria-label="Home"
-            onClick={() => router.push("/chat")}
+            onClick={() => router.push("/")}
           >
-            <IconKryptos size={22} />
+            <KryptosLogo size={22} />
           </button>
         </div>
       ) : null}
@@ -118,9 +118,9 @@ export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
             type="button"
             className="cg-logo"
             title="Kryptos"
-            onClick={() => router.push("/chat")}
+            onClick={() => router.push("/")}
           >
-            <IconKryptos size={24} />
+            <KryptosLogo size={28} />
           </button>
           <div className="cg-side-icons">
             <button
@@ -146,7 +146,7 @@ export function ChatSidebar({ open, onClose, onOpen, activeThreadId }: Props) {
         <div className="cg-side-scroll">
           <Link href="/" className="cg-side-item">
             <span className="ico">
-              <IconKryptos size={ICON} />
+              <KryptosLogo size={ICON} />
             </span>
             Dashboard
           </Link>

@@ -101,18 +101,36 @@ export function IconTrash({ size = 22, className }: IconProps) {
   );
 }
 
+/** Prefer KryptosLogo / brand mark; kept for nav icon slots */
 export function IconKryptos({ size = 32, className }: IconProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden>
-      <circle cx="12" cy="12" r="10" fill="currentColor" opacity="0.15" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 128 128"
+      fill="none"
+      className={className}
+      aria-hidden
+    >
+      <rect width="128" height="128" rx="28" fill="#0D0D0D" />
+      <circle cx="64" cy="64" r="42" fill="#0F3D32" />
+      <circle cx="64" cy="64" r="42" stroke="#10A37F" strokeWidth="3" />
+      <circle cx="64" cy="64" r="18" stroke="#5EEAD4" strokeWidth="3.5" />
+      <circle cx="64" cy="64" r="7" fill="#10A37F" />
       <path
-        d="M8 8l8 8M16 8l-8 8"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
+        d="M40 52c6-14 20-22 32-22"
+        stroke="#5EEAD4"
+        strokeWidth="3"
         strokeLinecap="round"
+        opacity="0.55"
       />
-      <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path
+        d="M88 76c-6 14-20 22-32 22"
+        stroke="#5EEAD4"
+        strokeWidth="3"
+        strokeLinecap="round"
+        opacity="0.55"
+      />
     </svg>
   );
 }

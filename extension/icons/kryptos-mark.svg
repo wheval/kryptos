@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="Kryptos">
+  <!-- Soft square mark -->
+  <rect width="128" height="128" rx="28" fill="#0D0D0D"/>
+  <rect x="4" y="4" width="120" height="120" rx="24" stroke="#1F1F1F" stroke-width="2"/>
+  <!-- Brand disc -->
+  <circle cx="64" cy="64" r="42" fill="#0F3D32"/>
+  <circle cx="64" cy="64" r="42" stroke="#10A37F" stroke-width="3"/>
+  <!-- Inner seal / hidden core -->
+  <circle cx="64" cy="64" r="18" stroke="#5EEAD4" stroke-width="3.5"/>
+  <circle cx="64" cy="64" r="7" fill="#10A37F"/>
+  <!-- Subtle "hidden" arcs (kryptos) -->
+  <path d="M40 52c6-14 20-22 32-22" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+  <path d="M88 76c-6 14-20 22-32 22" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+</svg>
