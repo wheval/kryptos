@@ -1,0 +1,31 @@
+# dependencies
+node_modules
+.pnp
+.pnp.js
+
+# next
+.next
+out
+build
+dist
+
+# env
+.env
+.env.local
+.env*.local
+
+# debug / ide
+npm-debug.log*
+.DS_Store
+*.pem
+.idea
+.vscode
+
+# contract build artifacts
+contracts/**/managed
+contracts/**/dist
+public/zk/**/*
+!public/zk/.gitkeep
+
+# test
+coverage
