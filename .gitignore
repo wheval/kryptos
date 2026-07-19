@@ -6,9 +6,10 @@ dist
 .env.*
 !.env.example
 *.log
-contract/src/managed
-public/zk/kryptos-vault/keys
-public/zk/kryptos-vault/zkir
+# Removed so Vercel has the compiled assets
+# contract/src/managed
+# public/zk/kryptos-vault/keys
+# public/zk/kryptos-vault/zkir
 .DS_Store
 tsconfig.tsbuildinfo
 
