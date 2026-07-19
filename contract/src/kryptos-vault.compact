@@ -1,99 +1,84 @@
-// Kryptos Vault — private memory registry + privacy Seals on Midnight
-// Public ledger stores only hashes (content commitment, cipher profile, owner).
-// Full memory plaintext never goes on-chain.
+// Kryptos Vault — private memory registry + verifiable context on Midnight
+// Public ledger stores only commitments (hashes).
+// Full memory plaintext and context data remain in the user's private local state.
 
 pragma language_version >= 0.23;
 
 import CompactStandardLibrary;
 
-struct MemoryEntry {
-  contentHash: Bytes<32>,
-  cipherHash: Bytes<32>,
-  ownerHash: Bytes<32>,
-  timestamp: Uint<64>
-}
-
-struct SealEntry {
-  cipherHash: Bytes<32>,
-  sessionHash: Bytes<32>,
-  ownerHash: Bytes<32>,
-  timestamp: Uint<64>
-}
-
-export ledger memories: Map<Uint<64>, MemoryEntry>;
-export ledger seals: Map<Uint<64>, SealEntry>;
 export ledger nextMemoryId: Counter;
-export ledger nextSealId: Counter;
 export ledger totalMemories: Counter;
-export ledger totalSeals: Counter;
+
+// Maps ID to a commitment of the private context
+export ledger memoryCommitments: Map<Uint<64>, Bytes<32>>;
 
 // Dummy pads so circuit size meets ProofStation minimum k on preview/preprod
 export ledger _pad0: Uint<64>;
 export ledger _pad1: Uint<64>;
 
+// Private inputs (witnesses)
 witness localSecretKey(): Bytes<32>;
+witness contextNonce(): Bytes<32>; // The random nonce used to secure the commitment
 
 constructor() {
   _pad0 = 0;
   _pad1 = 0;
 }
 
-pure circuit ownerCommitment(sk: Bytes<32>): Bytes<32> {
+// Re-derive the owner's public key from their secret key
+export pure circuit ownerPublicKey(sk: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([
     pad(32, "kryptos:owner:v1"),
     sk
   ]);
 }
 
+// Re-derive the commitment from contextHash, owner, and nonce
+export pure circuit makeCommitment(contextHash: Bytes<32>, owner: Bytes<32>, nonce: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([
+    contextHash,
+    owner,
+    nonce
+  ]);
+}
+
+witness contextHashWitness(): Bytes<32>;
+
 // Register a memory commitment. Plaintext stays off-chain (local vault).
-export circuit storeMemory(
-  contentHash: Bytes<32>,
-  cipherHash: Bytes<32>,
-  timestamp: Uint<64>
-): [] {
+// The commitment is generated completely off-chain in private state.
+export circuit storeMemory(): [] {
   const sk = localSecretKey();
-  const owner = ownerCommitment(sk);
+  const owner = ownerPublicKey(sk);
+  const nonce = contextNonce();
+  const ctxHash = contextHashWitness();
+  
+  const commitment = makeCommitment(ctxHash, owner, nonce);
+
   const id = nextMemoryId;
   nextMemoryId.increment(1);
   totalMemories.increment(1);
 
-  const entry = MemoryEntry {
-    contentHash: disclose(contentHash),
-    cipherHash: disclose(cipherHash),
-    ownerHash: disclose(owner),
-    timestamp: disclose(timestamp)
-  };
-  memories.insert(disclose(id as Uint<64>), entry);
+  memoryCommitments.insert(disclose(id as Uint<64>), disclose(commitment));
 }
 
-// Seal: prove that a privacy Cipher (profile hash) was applied to a session.
-// Public: cipher hash + session hash + owner commitment. Secret key never revealed.
-export circuit sealSession(
-  cipherHash: Bytes<32>,
-  sessionHash: Bytes<32>,
-  timestamp: Uint<64>
+// Selective Disclosure Proof: Prove ownership of a context matching an on-chain commitment
+// without revealing the nonce, secret key, or context hash to the network.
+export circuit verifyContext(
+  targetEntryId: Uint<64>
 ): [] {
   const sk = localSecretKey();
-  const owner = ownerCommitment(sk);
-  const id = nextSealId;
-  nextSealId.increment(1);
-  totalSeals.increment(1);
+  const owner = ownerPublicKey(sk);
+  const nonce = contextNonce();
+  const ctxHash = contextHashWitness();
+  
+  // Reconstruct the expected commitment inside the circuit
+  const expectedCommitment = makeCommitment(ctxHash, owner, nonce);
 
-  const entry = SealEntry {
-    cipherHash: disclose(cipherHash),
-    sessionHash: disclose(sessionHash),
-    ownerHash: disclose(owner),
-    timestamp: disclose(timestamp)
-  };
-  seals.insert(disclose(id as Uint<64>), entry);
-}
-
-// ZK ownership proof: re-derive ownerHash from witness secret and match entry.
-export circuit verifyOwnership(targetEntryId: Uint<64>): [] {
-  const sk = localSecretKey();
-  const owner = ownerCommitment(sk);
   const id = disclose(targetEntryId);
-  assert(memories.member(id), "Memory entry not found");
-  const entry = memories.lookup(id);
-  assert(entry.ownerHash == owner, "Not the owner of this memory");
+  assert(memoryCommitments.member(id), "Memory entry not found");
+  const onchainCommitment = memoryCommitments.lookup(id);
+  
+  // If this assert passes, the caller has proven they possess the context
+  // and are the original owner who stored it.
+  assert(onchainCommitment == expectedCommitment, "Context proof failed: commitment mismatch");
 }

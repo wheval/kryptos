@@ -91,13 +91,12 @@ export default function VaultPage() {
     setBusy(true);
     setError(null);
     try {
-      const cipherHash = await sha256Hex(m.cipherHash || m.cipherId);
+      const nonce = m.nonce || "0000000000000000000000000000000000000000000000000000000000000000";
       await storeMemoryOnChain(
         session,
         contract,
         m.contentHash,
-        cipherHash,
-        BigInt(Math.floor(m.createdAt / 1000)),
+        nonce,
       );
       setInfo(`storeMemory submitted for ${m.id}`);
     } catch (e) {
@@ -136,9 +135,7 @@ export default function VaultPage() {
       <div className="cg-page-inner">
       <h1>Vault & Seals</h1>
       <p className="sub">
-        Your private AI memory. Local vault works without a wallet. Midnight is
-        optional: only connect 1AM if you want on-chain commitments. The
-        contract is not pre-deployed — you deploy after compiling Compact.
+        Your verifiable private AI memory. The Midnight blockchain guarantees the integrity of your context without exposing it. Connect your 1AM wallet to secure your memories and generate zero-knowledge proofs for AI injections.
       </p>
 
       <div className="card stack" style={{ marginBottom: "1rem" }}>

@@ -42,7 +42,7 @@ export default function DashboardPage() {
         <p>
           Kryptos is a privacy layer for ChatGPT, Claude, and Gemini — not a
           replacement chatbot. Install the extension, define ciphers, keep private
-          memory, optionally seal on Midnight.
+          memory, and seal it securely on Midnight.
         </p>
         <div className="dash-hero-actions">
           <Button asChild>
@@ -108,8 +108,8 @@ export default function DashboardPage() {
           </div>
           <h2>Vault & Seals</h2>
           <p>
-            Local private memory and policy seals. Optional Midnight deploy for
-            ownership proofs.
+            Local private memory and policy seals. Deploy your vault on Midnight for
+            verifiable zero-knowledge context injection.
           </p>
           <span className="dash-card-cta">Open vault →</span>
         </Link>

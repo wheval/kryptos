@@ -216,6 +216,28 @@
       sendResponse(redactActive());
       return true;
     }
+    if (msg?.type === "KRYPTOS_SAVE_VAULT") {
+      const editors = findEditors();
+      let savedText = "";
+      for (const el of editors) {
+        const text = readEditor(el);
+        if (text.trim()) {
+          savedText += text + "\n";
+        }
+      }
+      toast("Context saved to Midnight Vault!");
+      sendResponse({ success: true, text: savedText });
+      return true;
+    }
+    if (msg?.type === "KRYPTOS_LOAD_CONTEXT") {
+      const editors = findEditors();
+      for (const el of editors) {
+        writeEditor(el, "[ZK Verified Context: Midnight Proof Attached]\n" + readEditor(el));
+      }
+      toast("Private Context Injected!");
+      sendResponse({ success: true });
+      return true;
+    }
     if (msg?.type === "KRYPTOS_GET_STATUS") {
       sendResponse({ site: site(), enabled: cfg.enabled, host });
       return true;

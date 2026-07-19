@@ -11,6 +11,7 @@ export type VaultMemory = {
   content: string;
   /** SHA-256 of content */
   contentHash: string;
+  nonce: string; // Used for ZK proof commitments
   cipherId: string;
   cipherHash: string;
   createdAt: number;
@@ -72,11 +73,16 @@ export async function addMemory(input: {
   cipherHash: string;
 }): Promise<VaultMemory> {
   const contentHash = await sha256Hex(input.content);
+  const nonceBytes = new Uint8Array(32);
+  crypto.getRandomValues(nonceBytes);
+  const nonce = Array.from(nonceBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  
   const item: VaultMemory = {
     id: uid(),
     title: input.title || "Memory",
     content: input.content,
     contentHash,
+    nonce,
     cipherId: input.cipherId,
     cipherHash: input.cipherHash,
     createdAt: Date.now(),

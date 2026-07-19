@@ -25,14 +25,8 @@ async function loadCompiledContract(): Promise<any> {
   // Managed output exists only after `npm run compact`.
   // Use Function-based import so TypeScript does not require the path at compile time.
   try {
-    const dynamicImport = new Function(
-      "p",
-      "return import(p)",
-    ) as (p: string) => Promise<any>;
-
-    const mod = await dynamicImport(
-      "../../contract/src/managed/kryptos-vault/contract/index.js",
-    );
+    // Use standard dynamic import so Webpack bundles it for the frontend
+    const mod = await import("../../contract/src/managed/kryptos-vault/contract/index.js");
     // CompiledContract may live on compact-runtime or compact-js depending on version
     let CompiledContract: any;
     try {
@@ -43,8 +37,8 @@ async function loadCompiledContract(): Promise<any> {
     }
     if (!CompiledContract) {
       try {
-        const compactJs = await dynamicImport("@midnight-ntwrk/compact-js");
-        CompiledContract = compactJs.CompiledContract;
+        const compactJs = await import("@midnight-ntwrk/compact-js");
+        CompiledContract = (compactJs as any).CompiledContract;
       } catch {
         /* ignore */
       }
@@ -115,22 +109,26 @@ export async function storeMemoryOnChain(
   session: ConnectedSession,
   contractAddress: string,
   contentHashHex: string,
-  cipherHashHex: string,
-  timestampSec: bigint,
+  nonceHex: string,
 ): Promise<void> {
   const { submitCallTxAsync } = await import(
     "@midnight-ntwrk/midnight-js-contracts"
   );
   const compiledContract = await loadCompiledContract();
+  
+  // Update private state with the specific memory's hash and nonce
+  const currentState = await session.providers.privateStateProvider.get(PRIVATE_STATE_ID) || { secretKey: getOrCreateSecretKey() };
+  await session.providers.privateStateProvider.set(PRIVATE_STATE_ID, {
+    ...currentState,
+    contextHash: hexToBytes32(contentHashHex),
+    contextNonce: hexToBytes32(nonceHex),
+  });
+
   await (submitCallTxAsync as any)(session.providers, {
     compiledContract,
     contractAddress,
     circuitId: "storeMemory",
-    args: [
-      { bytes: hexToBytes32(contentHashHex) },
-      { bytes: hexToBytes32(cipherHashHex) },
-      timestampSec,
-    ],
+    args: [],
     privateStateId: PRIVATE_STATE_ID,
   });
 }
@@ -159,19 +157,30 @@ export async function sealSessionOnChain(
   });
 }
 
-export async function verifyOwnershipOnChain(
+export async function verifyContextOnChain(
   session: ConnectedSession,
   contractAddress: string,
   entryId: bigint,
+  contentHashHex: string,
+  nonceHex: string,
 ): Promise<void> {
   const { submitCallTxAsync } = await import(
     "@midnight-ntwrk/midnight-js-contracts"
   );
   const compiledContract = await loadCompiledContract();
+  
+  // Update private state
+  const currentState = await session.providers.privateStateProvider.get(PRIVATE_STATE_ID) || { secretKey: getOrCreateSecretKey() };
+  await session.providers.privateStateProvider.set(PRIVATE_STATE_ID, {
+    ...currentState,
+    contextHash: hexToBytes32(contentHashHex),
+    contextNonce: hexToBytes32(nonceHex),
+  });
+
   await (submitCallTxAsync as any)(session.providers, {
     compiledContract,
     contractAddress,
-    circuitId: "verifyOwnership",
+    circuitId: "verifyContext",
     args: [entryId],
     privateStateId: PRIVATE_STATE_ID,
   });

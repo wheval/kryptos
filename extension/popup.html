@@ -89,16 +89,33 @@
     <p>Privacy layer for the AI tools you already use — not another chatbot.</p>
     <div class="site" id="site">Detecting site…</div>
     <div class="row">
-      <label for="enabled">Protect prompts on this site</label>
+      <label for="enabled">Master Power</label>
       <input type="checkbox" id="enabled" checked />
     </div>
-    <button type="button" id="redact">Conceal now</button>
-    <button type="button" class="secondary" id="dashboard">
-      Open dashboard
+    
+    <div style="background: #1a1a1a; padding: 10px; border-radius: 8px; margin-bottom: 12px;">
+      <h2 style="font-size: 12px; margin: 0 0 8px; color: #b4b4b4; text-transform: uppercase; letter-spacing: 0.5px;">Auto-Redaction</h2>
+      <div class="row">
+        <label for="redactSecrets">Redact Secrets <span style="color:#8e8e8e;font-size:11px;">(Keys, JWTs)</span></label>
+        <input type="checkbox" id="redactSecrets" checked />
+      </div>
+      <div class="row" style="margin-bottom: 0;">
+        <label for="redactPii">Redact PII <span style="color:#8e8e8e;font-size:11px;">(Email, Phone)</span></label>
+        <input type="checkbox" id="redactPii" checked />
+      </div>
+    </div>
+
+    <div style="background: #1a1a1a; padding: 10px; border-radius: 8px; margin-bottom: 12px;">
+      <h2 style="font-size: 12px; margin: 0 0 8px; color: #b4b4b4; text-transform: uppercase; letter-spacing: 0.5px;">Midnight Vault</h2>
+      <button type="button" id="saveVault" style="margin-top: 0;">Save to Vault</button>
+      <button type="button" id="loadContext" class="secondary">Load Context</button>
+    </div>
+
+    <button type="button" class="secondary" id="dashboard" style="background: transparent; border: 1px solid #333;">
+      Open Dashboard
     </button>
     <p class="hint">
-      Works on ChatGPT, Claude, and Gemini web. Redacts secrets/PII in the
-      composer before send. No API key required for protection.
+      Store sensitive context securely on Midnight, or automatically redact secrets from your AI prompts.
     </p>
     <script src="popup.js" type="module"></script>
   </body>

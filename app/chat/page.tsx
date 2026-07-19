@@ -314,7 +314,7 @@ function ChatInner() {
       <div className="cg-scroll">
         {empty ? (
           <div className="cg-hero">
-            <h1>Ready when you are.</h1>
+            <h1>Start prompting privately</h1>
             {!llmReady ? (
               <div className="cg-alert" style={{ marginBottom: 20 }}>
                 {missingLlmMessage()}

@@ -2,12 +2,12 @@
 
 **Tagline:** *What the model never sees.* · *Hidden by default. Shared by choice.*
 
-**Not another AI chat wrapper.** Kryptos protects prompts **inside the tools you already use** (ChatGPT, Claude, Gemini web) via a browser extension, plus an optional dashboard for ciphers / vault / Midnight.
+**Not another AI chat wrapper.** Kryptos protects your prompts **inside the tools you already use** (ChatGPT, Claude, Gemini) via a browser extension, powered fundamentally by a **Private AI Memory Vault on the Midnight Network**.
 
-1. **Browser extension** — redact secrets/PII on ChatGPT, Claude, Gemini before send (no API key)
-2. **Ciphers** — privacy profiles (dashboard)
-3. **Vault / Seals** — private memory + optional Midnight proofs
-4. **Dev chat** — only for testing host API keys (not the product surface)
+1. **Browser extension** — Auto-redact secrets and PII before they hit centralized AI servers.
+2. **Midnight Memory Vault** — The core of the product. Verifiably store context and sealed data on Midnight without exposing it to the chain or the AI.
+3. **Dashboard** — Manage your Ciphers (privacy profiles) and interact with your ZK-protected memory.
+4. **Dev chat** — Only for testing host API keys locally.
 
 ---
 
@@ -24,24 +24,22 @@
 
 Optional session override exists in Settings (memory only) if you need a personal key; host `.env` is preferred when present.
 
-### Do users need a wallet?
-
-| Feature | Wallet? |
+| Feature | Wallet Needed? |
 |---------|---------|
 | Ciphers + conceal | No |
 | Protected chat | No (API key only) |
-| Local vault + local seals | No |
-| On-chain memory / seal on Midnight | **Yes** (1AM), after you deploy |
+| On-chain Memory Vault on Midnight | **Yes** (1AM required to interact with the ZK Vault) |
 
-Daily product = AI privacy without web3. Midnight is the **optional** ownership/proof layer.
+Midnight is the **core ownership and zero-knowledge proof layer**. The extension fundamentally relies on this vault to verify and inject safe, private context into your LLM sessions.
 
 ### Is the contract deployed?
 
-**No.** Only source exists:
+**Yes.** The Private Memory Vault contract has been successfully compiled and deployed to the **Midnight Preprod** network.
 
-`contract/src/kryptos-vault.compact`
+**Contract Address:**
+`7f0cf7519bae10d52d26311784ac512256a9d12d7ded2cf3ad62704704bfa40f`
 
-You (or the demo host) must: install Compact → compile → sync ZK assets → Connect 1AM → **Deploy vault** in the app.
+You can still deploy your own isolated vault instance if needed by connecting 1AM and clicking **Deploy vault** in the app.
 
 ### Why did it feel “env-focused”?
 
@@ -49,18 +47,18 @@ Early hackathon sample used a `.env` prompt. The product is **all-round AI priva
 
 ---
 
-## Quick start — extension (real product)
+## Quick start — Extension Installation (Developer Mode)
 
-```bash
-# optional icons
-node extension/icons/make-icons.mjs
-```
+Since the extension isn't published to the Chrome Web Store yet, you can install it locally in developer mode:
 
-1. Chrome → `chrome://extensions` → Developer mode → **Load unpacked** → `kryptos/extension`
-2. Open chatgpt.com / claude.ai / gemini.google.com
-3. Paste sensitive text → Enter (or click the green **Kryptos** badge)
+1. Open Google Chrome or Brave.
+2. Navigate to `chrome://extensions`.
+3. Toggle on **Developer mode** in the top right corner.
+4. Click the **Load unpacked** button.
+5. Select the `extension` folder inside this `kryptos` project directory.
+6. Open chatgpt.com, claude.ai, or gemini.google.com and look for the green **Kryptos** badge in the input box!
 
-See [extension/README.md](extension/README.md).
+See [extension/README.md](extension/README.md) for deeper technical details.
 
 ## Optional dashboard
 

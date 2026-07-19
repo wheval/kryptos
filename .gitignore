@@ -11,3 +11,5 @@ public/zk/kryptos-vault/keys
 public/zk/kryptos-vault/zkir
 .DS_Store
 tsconfig.tsbuildinfo
+
+.vercel

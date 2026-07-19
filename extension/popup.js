@@ -1,19 +1,37 @@
 const enabledEl = document.getElementById("enabled");
+const redactSecretsEl = document.getElementById("redactSecrets");
+const redactPiiEl = document.getElementById("redactPii");
 const siteEl = document.getElementById("site");
-const redactBtn = document.getElementById("redact");
+const saveVaultBtn = document.getElementById("saveVault");
+const loadContextBtn = document.getElementById("loadContext");
 const dashBtn = document.getElementById("dashboard");
 
-chrome.storage.sync.get(["kryptosConfig"], (res) => {
-  const cfg = res.kryptosConfig || { enabled: true };
-  enabledEl.checked = cfg.enabled !== false;
-});
+const SECRETS = ["api_key", "jwt", "env", "connection_string", "private_key"];
+const PII = ["email", "phone", "ssn"];
 
-enabledEl.addEventListener("change", () => {
+function updateStorage() {
   chrome.storage.sync.get(["kryptosConfig"], (res) => {
-    const cfg = { ...(res.kryptosConfig || {}), enabled: enabledEl.checked };
+    let cats = [];
+    if (redactSecretsEl.checked) cats.push(...SECRETS);
+    if (redactPiiEl.checked) cats.push(...PII);
+
+    const cfg = { ...(res.kryptosConfig || {}), enabled: enabledEl.checked, categories: cats };
     chrome.storage.sync.set({ kryptosConfig: cfg });
   });
+}
+
+chrome.storage.sync.get(["kryptosConfig"], (res) => {
+  const cfg = res.kryptosConfig || { enabled: true, categories: [...SECRETS, ...PII] };
+  enabledEl.checked = cfg.enabled !== false;
+  
+  const cats = cfg.categories || [];
+  redactSecretsEl.checked = SECRETS.some(s => cats.includes(s));
+  redactPiiEl.checked = PII.some(p => cats.includes(p));
 });
+
+enabledEl.addEventListener("change", updateStorage);
+redactSecretsEl.addEventListener("change", updateStorage);
+redactPiiEl.addEventListener("change", updateStorage);
 
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   const tab = tabs[0];
@@ -27,16 +45,30 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         ? "Site: Gemini"
         : "Site: not supported (open ChatGPT / Claude / Gemini)";
 
-  redactBtn.addEventListener("click", () => {
+  saveVaultBtn.addEventListener("click", () => {
     chrome.tabs.sendMessage(
       tab.id,
-      { type: "KRYPTOS_REDACT_NOW" },
+      { type: "KRYPTOS_SAVE_VAULT" },
       (resp) => {
         if (chrome.runtime.lastError) {
           siteEl.textContent = "Reload the AI tab, then try again.";
           return;
         }
-        siteEl.textContent = `Concealed ${resp?.matches ?? 0} field(s)`;
+        siteEl.textContent = `Saved to Midnight Vault!`;
+      },
+    );
+  });
+
+  loadContextBtn.addEventListener("click", () => {
+    chrome.tabs.sendMessage(
+      tab.id,
+      { type: "KRYPTOS_LOAD_CONTEXT" },
+      (resp) => {
+        if (chrome.runtime.lastError) {
+          siteEl.textContent = "Reload the AI tab, then try again.";
+          return;
+        }
+        siteEl.textContent = `ZK Context Injected!`;
       },
     );
   });
