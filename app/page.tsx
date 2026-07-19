@@ -40,7 +40,7 @@ export default function DashboardPage() {
         <Badge variant="success">Dashboard</Badge>
         <h1>Protect the AI you already use</h1>
         <p>
-          Kryptos is a privacy layer for ChatGPT, Claude, and Gemini — not a
+          Kryptos is a privacy layer for ChatGPT, Claude, Gemini, Grok, and DeepSeek — not a
           replacement chatbot. Install the extension, define ciphers, keep private
           memory, and seal it securely on Midnight.
         </p>
@@ -84,7 +84,7 @@ export default function DashboardPage() {
           </div>
           <h2>Browser extension</h2>
           <p>
-            Redact secrets on chatgpt.com, claude.ai, and gemini.google.com before
+            Redact secrets on chatgpt.com, claude.ai, gemini.google.com, grok.com, and chat.deepseek.com before
             send. No API key required for protection.
           </p>
           <span className="dash-card-cta">Setup guide →</span>

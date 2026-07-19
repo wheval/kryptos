@@ -12,9 +12,15 @@ export default function ExtensionPage() {
         Install Kryptos in Chrome / Edge / Brave
       </h1>
       <p className="sub mt-2 max-w-2xl">
-        Protects prompts <strong>inside</strong> ChatGPT, Claude, and Gemini. No
+        Protects prompts <strong>inside</strong> ChatGPT, Claude, Gemini, Grok, and DeepSeek. No
         second chat UI. No API key needed for redaction.
       </p>
+
+      <div className="mt-4 mb-2">
+        <Button asChild>
+          <a href="/kryptos-extension.zip" download>Download Unpacked Extension (ZIP)</a>
+        </Button>
+      </div>
 
       <div className="card stack mt-6">
         <h2>Steps</h2>
@@ -27,39 +33,14 @@ export default function ExtensionPage() {
             Click <strong className="text-foreground">Load unpacked</strong>
           </li>
           <li>
-            Select folder:{" "}
-            <span className="mono text-foreground">
-              …/kryptos/extension
-            </span>
+            Select the unzipped <span className="mono text-foreground">kryptos-extension</span> folder you just downloaded.
           </li>
           <li>
-            Open{" "}
-            <a
-              className="underline"
-              href="https://chatgpt.com"
-              target="_blank"
-              rel="noreferrer"
-            >
-              chatgpt.com
-            </a>
-            ,{" "}
-            <a
-              className="underline"
-              href="https://claude.ai"
-              target="_blank"
-              rel="noreferrer"
-            >
-              claude.ai
-            </a>
-            , or{" "}
-            <a
-              className="underline"
-              href="https://gemini.google.com"
-              target="_blank"
-              rel="noreferrer"
-            >
-              gemini.google.com
-            </a>
+            <a className="underline" href="https://chatgpt.com" target="_blank" rel="noreferrer">chatgpt.com</a>,{" "}
+            <a className="underline" href="https://claude.ai" target="_blank" rel="noreferrer">claude.ai</a>,{" "}
+            <a className="underline" href="https://gemini.google.com" target="_blank" rel="noreferrer">gemini.google.com</a>,{" "}
+            <a className="underline" href="https://grok.com" target="_blank" rel="noreferrer">grok.com</a>, or{" "}
+            <a className="underline" href="https://chat.deepseek.com" target="_blank" rel="noreferrer">chat.deepseek.com</a>
           </li>
           <li>
             Paste a prompt with an email/API key → press Enter, or use the green{" "}
