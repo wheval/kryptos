@@ -11,39 +11,14 @@
 
 ---
 
-## Direct answers
+## Midnight Memory Vault Deployment
 
-### Mock LLM?
-
-**Removed.** Chat needs a real key: **xAI Grok**, **Groq**, or **Gemini**.
-
-### Are API keys stored securely?
-
-**Hackathon default:** put keys in project **`.env`** (`XAI_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`).  
-`/api/chat` uses them **server-side only** — visitors never enter a key; the browser never receives secrets.
-
-Optional session override exists in Settings (memory only) if you need a personal key; host `.env` is preferred when present.
-
-| Feature | Wallet Needed? |
-|---------|---------|
-| Ciphers + conceal | No |
-| Protected chat | No (API key only) |
-| On-chain Memory Vault on Midnight | **Yes** (1AM required to interact with the ZK Vault) |
-
-Midnight is the **core ownership and zero-knowledge proof layer**. The extension fundamentally relies on this vault to verify and inject safe, private context into your LLM sessions.
-
-### Is the contract deployed?
-
-**Yes.** The Private Memory Vault contract has been successfully compiled and deployed to the **Midnight Preprod** network.
+The Private Memory Vault contract has been successfully compiled and deployed to the **Midnight Preprod** network.
 
 **Contract Address:**
 `7f0cf7519bae10d52d26311784ac512256a9d12d7ded2cf3ad62704704bfa40f`
 
 You can still deploy your own isolated vault instance if needed by connecting 1AM and clicking **Deploy vault** in the app.
-
-### Why did it feel “env-focused”?
-
-Early hackathon sample used a `.env` prompt. The product is **all-round AI privacy**. Presets are now Everyday / Work / Sensitive / Builder (optional) / Custom.
 
 ---
 
