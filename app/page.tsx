@@ -46,7 +46,10 @@ export default function DashboardPage() {
         </p>
         <div className="dash-hero-actions">
           <Button asChild>
-            <Link href="/extension">Install browser extension</Link>
+            <Link href="/extension">Setup Guide</Link>
+          </Button>
+          <Button asChild variant="default">
+            <a href="/kryptos-extension.zip" download>Download Extension (ZIP)</a>
           </Button>
           <Button asChild variant="secondary">
             <Link href="/profiles">Configure ciphers</Link>
