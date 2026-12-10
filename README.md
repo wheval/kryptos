@@ -1,15 +1,49 @@
 # Kryptos
 
-**Tagline:** *What the model never sees.* · *Hidden by default. Shared by choice.*
+**A privacy layer for the AI tools you already use.** Kryptos is a browser extension that sits inside ChatGPT, Claude and Gemini and strips secrets and personal data out of your prompt before you send it.
 
-**Not another AI chat wrapper.** Kryptos protects your prompts **inside the tools you already use** (ChatGPT, Claude, Gemini) via a browser extension, powered fundamentally by a **Private AI Memory Vault on the Midnight Network**.
+<!-- Demo GIF goes here once recorded: ![Kryptos redacting a prompt in ChatGPT](docs/kryptos-demo.gif) -->
 
-1. **Browser extension** — Auto-redact secrets and PII before they hit centralized AI servers.
-2. **Midnight Memory Vault** — The core of the product. Verifiably store context and sealed data on Midnight without exposing it to the chain or the AI.
-3. **Dashboard** — Manage your Ciphers (privacy profiles) and interact with your ZK-protected memory.
-4. **Dev chat** — Only for testing host API keys locally.
+```
+You type:   Why does my app fail? OPENAI_API_KEY=sk-proj-abc123xyz789 email me at jane@acme.com
+AI sees:    Why does my app fail? OPENAI_API_KEY=[KRYPTOS:API_KEY_1] email me at [KRYPTOS:EMAIL_1]
+```
+
+Built at a hackathon in July 2026. I've used it every day since.
+
+## What it catches
+
+| Category | Examples |
+|---|---|
+| API keys | `sk-…`, `sk-ant-…`, `sk-proj-…`, GitHub `ghp_…`, AWS `AKIA…` |
+| Tokens and secrets | JWTs, `.env`-style `NAME=value` lines, private key blocks |
+| Connection strings | `postgres://`, `mysql://`, `mongodb://`, `redis://` |
+| Personal data | Emails, phone numbers (Nigerian, international and US formats), SSNs |
+| Your own words | A custom word list, for client names or project codenames |
+
+## How it works
+
+- **It runs entirely in the page.** A content script finds the site's text box and rewrites the prompt when you press Enter or Send. Nothing goes to a Kryptos server, and no API key is needed.
+- **It uses numbered placeholders** (`[KRYPTOS:API_KEY_1]`), so the model can still follow your question without seeing the value.
+- **It has profiles ("Ciphers")** for different situations: Everyday, Work & business, Sensitive (health, legal, finance) and Builder. Categories can be switched on or off in the popup.
+- **The rules are tested** with Vitest (`npm test`).
+
+## Install (developer mode)
+
+1. Open `chrome://extensions` (Chrome, Edge or Brave) and turn on **Developer mode**.
+2. Click **Load unpacked** and select the `extension/` folder.
+3. Open chatgpt.com, claude.ai or gemini.google.com, paste a prompt with an email or key, and press Enter.
+
+## Known limits
+
+- Redaction depends on each site's page structure. When ChatGPT, Claude or Gemini change their UI, the selectors in `extension/content/inject.js` need updating.
+- Detection is rule-based, so it catches known formats, not every secret.
 
 ---
+
+## Hackathon extra: Midnight memory vault
+
+The hackathon version also stores sensitive context in a private vault on the Midnight Network, using zero-knowledge proofs, so it can be reused without being exposed to the chain or the AI.
 
 ## Midnight Memory Vault Deployment
 

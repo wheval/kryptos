@@ -35,4 +35,25 @@ describe("conceal", () => {
     const r = conceal("Launch Nightshade next week", cipher);
     expect(r.redacted).not.toContain("Nightshade");
   });
+
+  it("redacts Nigerian and international phone numbers", () => {
+    for (const phone of [
+      "+234 803 123 4567",
+      "+2348031234567",
+      "08031234567",
+      "0803 123 4567",
+      "+44 20 7946 0958",
+      "(555) 123-4567",
+    ]) {
+      const r = conceal(`call me on ${phone} today`, everyday);
+      expect(r.redacted).not.toContain(phone);
+    }
+  });
+
+  it("leaves years, ports and short numbers alone", () => {
+    for (const text of ["shipped in 2026", "runs on port 3000", "order 12345"]) {
+      const r = conceal(text, everyday);
+      expect(r.matches.filter((m) => m.category === "phone")).toHaveLength(0);
+    }
+  });
 });
