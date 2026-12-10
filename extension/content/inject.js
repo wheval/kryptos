@@ -1,11 +1,67 @@
 /**
  * Kryptos content script — sits inside ChatGPT / Claude / Gemini web UIs.
- * Redacts the composer text right before Enter / Send (no API key needed).
+ *
+ * - Redacts pasted text before it lands in the composer.
+ * - Redacts the composer again right before Enter / Send.
+ * - Puts the real values back into the conversation on screen (restore).
+ *
+ * The placeholder → value map lives in chrome.storage.session: extension-only,
+ * in memory, cleared when the browser closes. It is never written to the page's
+ * own storage.
  */
 (function () {
+  const K = globalThis.KryptosConceal;
   const host = location.hostname;
-  let cfg = { ...globalThis.KryptosConceal.DEFAULTS };
+  let cfg = { ...K.DEFAULTS };
   let lastToast = 0;
+
+  // ---------- per-conversation session ----------
+  const NEW_CHAT_PATHS = /^\/(new|app|chat)?\/?$/;
+  let sessionKey = convKey();
+  let session = K.createSession();
+  loadSession(sessionKey);
+
+  function convKey() {
+    return `kryptos:${location.host}${location.pathname}`;
+  }
+
+  function loadSession(key) {
+    try {
+      chrome.storage.session.get([key], (res) => {
+        if (chrome.runtime.lastError) return;
+        if (res && res[key]) {
+          session = K.deserializeSession(res[key]);
+          scheduleRestore();
+        }
+      });
+    } catch {
+      // storage.session unavailable: keep an in-memory session for this page
+    }
+  }
+
+  function saveSession() {
+    try {
+      chrome.storage.session.set({ [sessionKey]: K.serializeSession(session) });
+    } catch {
+      // ignore
+    }
+  }
+
+  // Chat apps change the URL without reloading: "/" becomes "/c/<id>" after the
+  // first message. Carry the session over in that case; otherwise switch.
+  setInterval(() => {
+    const next = convKey();
+    if (next === sessionKey) return;
+    const prevPath = sessionKey.slice(`kryptos:${location.host}`.length);
+    const carry = NEW_CHAT_PATHS.test(prevPath) && session.byToken.size > 0;
+    sessionKey = next;
+    if (carry) {
+      saveSession();
+    } else {
+      session = K.createSession();
+      loadSession(next);
+    }
+  }, 1000);
 
   chrome.storage.sync.get(["kryptosConfig"], (res) => {
     if (res.kryptosConfig) cfg = { ...cfg, ...res.kryptosConfig };
@@ -14,6 +70,7 @@
     if (area === "sync" && changes.kryptosConfig) {
       cfg = { ...cfg, ...changes.kryptosConfig.newValue };
       paintBadge();
+      scheduleRestore();
     }
   });
 
@@ -93,18 +150,76 @@
     for (const el of editors) {
       const original = readEditor(el);
       if (!original || !original.trim()) continue;
-      const { redacted, matches } = globalThis.KryptosConceal.conceal(
-        original,
-        cfg,
-      );
+      const { redacted, matches } = K.conceal(original, cfg, session);
       if (matches > 0 && redacted !== original) {
         writeEditor(el, redacted);
         total += matches;
       }
     }
-    if (total > 0) toast(`Kryptos concealed ${total} field(s)`);
+    if (total > 0) {
+      saveSession();
+      toast(`Kryptos hid ${total} item${total === 1 ? "" : "s"}`);
+    }
     return { matches: total };
   }
+
+  const COMPOSER = "[contenteditable='true'], textarea, #prompt-textarea, rich-textarea";
+
+  // ---------- paste: redact before the text reaches the page ----------
+  document.addEventListener(
+    "paste",
+    (e) => {
+      if (!cfg.enabled) return;
+      const t = e.target;
+      if (!(t instanceof Element) || !t.closest(COMPOSER)) return;
+      const text = e.clipboardData && e.clipboardData.getData("text/plain");
+      if (!text) return;
+      const { redacted, matches } = K.conceal(text, cfg, session);
+      if (!matches) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      document.execCommand("insertText", false, redacted);
+      saveSession();
+      toast(`Kryptos hid ${matches} item${matches === 1 ? "" : "s"} in your paste`);
+    },
+    true,
+  );
+
+  // ---------- restore: show real values in the conversation ----------
+  let restoreQueued = false;
+  function scheduleRestore() {
+    if (restoreQueued || cfg.restore === false || !session.byToken.size) return;
+    restoreQueued = true;
+    requestAnimationFrame(() => {
+      restoreQueued = false;
+      restoreVisible();
+    });
+  }
+
+  function restoreVisible() {
+    if (cfg.restore === false || !session.byToken.size) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || node.nodeValue.indexOf("KRYPTOS:") === -1) return NodeFilter.FILTER_REJECT;
+        const parent = node.parentElement;
+        // Never write real values back into the composer.
+        if (!parent || parent.closest(COMPOSER)) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const next = K.restore(node.nodeValue, session);
+      if (next !== node.nodeValue) node.nodeValue = next;
+    }
+  }
+
+  new MutationObserver(scheduleRestore).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
 
   function toast(msg) {
     const now = Date.now();
@@ -174,11 +289,7 @@
       if (e.key !== "Enter" || e.shiftKey) return;
       const t = e.target;
       if (!(t instanceof Element)) return;
-      if (
-        t.closest(
-          "[contenteditable='true'], textarea, #prompt-textarea, rich-textarea",
-        )
-      ) {
+      if (t.closest(COMPOSER)) {
         // Redact before the site handles submit
         redactActive();
       }

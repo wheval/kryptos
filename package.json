@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Kryptos — customizable AI privacy layer + private memory on Midnight",
+  "description": "Kryptos \u2014 customizable AI privacy layer + private memory on Midnight",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -13,7 +13,9 @@
     "postinstall": "npm install --prefix contract --ignore-scripts || true",
     "test": "vitest run",
     "test:watch": "vitest",
-    "brand": "node scripts/generate-brand-assets.mjs"
+    "brand": "node scripts/generate-brand-assets.mjs",
+    "build:extension": "esbuild lib/conceal/browser.ts --bundle --format=iife --target=chrome110 --legal-comments=none --banner:js='/* Generated from lib/conceal by npm run build:extension. Do not edit. */' --outfile=extension/content/conceal.js",
+    "eval": "tsx eval/run.ts"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "0.16.0",
@@ -42,8 +44,10 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.28.2",
     "postcss": "^8.5.19",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   },

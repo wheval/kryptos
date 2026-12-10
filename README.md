@@ -15,29 +15,50 @@ Built at a hackathon in July 2026. I've used it every day since.
 
 | Category | Examples |
 |---|---|
-| API keys | `sk-…`, `sk-ant-…`, `sk-proj-…`, GitHub `ghp_…`, AWS `AKIA…` |
-| Tokens and secrets | JWTs, `.env`-style `NAME=value` lines, private key blocks |
-| Connection strings | `postgres://`, `mysql://`, `mongodb://`, `redis://` |
-| Personal data | Emails, phone numbers (Nigerian, international and US formats), SSNs |
+| API keys | OpenAI, Anthropic, GitHub, GitLab, Stripe, **Paystack**, **Flutterwave**, Google, Slack, AWS, SendGrid, npm, Hugging Face, Twilio, `Bearer` tokens |
+| Secrets in config | `JWT_SECRET=…`, `"client_secret": "…"`, `password: …` in env, JSON, YAML and code, plus "my password is …" in plain English. `NODE_ENV=production` and `PORT=3000` are left alone |
+| Credential URLs | `postgres://user:PASSWORD@host`: only the password is hidden, so the model can still help with the host and database |
+| Private keys and JWTs | RSA, EC, OpenSSH, PGP key blocks; `eyJ…` tokens |
+| Personal data | Emails, phone numbers (Nigerian, international, North American), cards (Luhn-checked), SSNs, **BVN/NIN**, **Nigerian bank account numbers** (only when banking words are nearby), public IPs |
 | Your own words | A custom word list, for client names or project codenames |
 
 ## How it works
 
-- **It runs entirely in the page.** A content script finds the site's text box and rewrites the prompt when you press Enter or Send. Nothing goes to a Kryptos server, and no API key is needed.
-- **It uses numbered placeholders** (`[KRYPTOS:API_KEY_1]`), so the model can still follow your question without seeing the value.
-- **It has profiles ("Ciphers")** for different situations: Everyday, Work & business, Sensitive (health, legal, finance) and Builder. Categories can be switched on or off in the popup.
-- **The rules are tested** with Vitest (`npm test`).
+- **Paste is redacted before it lands.** Paste an `.env` or a log into ChatGPT and the secrets are replaced before the page ever sees them.
+- **Send is checked again.** Anything typed by hand is redacted when you press Enter or Send.
+- **Same value, same placeholder.** `ada@acme.io` is `[KRYPTOS:EMAIL_1]` every time in a conversation, so the model can still reason about it.
+- **Real values come back on your screen.** When the reply mentions `[KRYPTOS:EMAIL_1]`, Kryptos shows `ada@acme.io` in its place, locally. The model never had it. Turn this off in the popup if you'd rather see placeholders.
+- **Nothing leaves your browser.** The placeholder map lives in `chrome.storage.session`: extension-only, in memory, gone when the browser closes. No server, no API key.
+
+The engine is one TypeScript module (`lib/conceal`), used by the web app and bundled into the extension with `npm run build:extension`.
+
+## How well it works
+
+`npm run eval` runs the engine over a labelled set of 100 prompts (`eval/corpus.ts`): 65 sensitive values hidden in realistic prompts (stack traces, `.env` files, emails, WhatsApp-style messages), plus 40 clean prompts full of things that look sensitive but aren't (versions, git SHAs, UUIDs, timestamps, ports, `127.0.0.1`).
+
+| | Caught | Precision | Clean prompts touched |
+|---|---|---|---|
+| v1 (hackathon) | 47/65 (72%) | 71% | 8/40 |
+| v2 | 65/65 (100%) | 100% | 0/40 |
+
+The v2 numbers are on the same set the rules were tuned against, so treat them as a regression check, not a real-world accuracy figure. An independent benchmark is next. Every fake secret in the corpus is generated at runtime, so the repo holds no real keys.
 
 ## Install (developer mode)
 
-1. Open `chrome://extensions` (Chrome, Edge or Brave) and turn on **Developer mode**.
-2. Click **Load unpacked** and select the `extension/` folder.
-3. Open chatgpt.com, claude.ai or gemini.google.com, paste a prompt with an email or key, and press Enter.
+1. Run `npm install && npm run build:extension`.
+2. Open `chrome://extensions` (Chrome, Edge or Brave) and turn on **Developer mode**.
+3. Click **Load unpacked** and select the `extension/` folder.
+4. Open chatgpt.com, claude.ai or gemini.google.com, paste a prompt with an email or key, and press Enter.
+
+To try it without an AI site, serve `extension/` locally and open `dev/harness.html`.
 
 ## Known limits
 
 - Redaction depends on each site's page structure. When ChatGPT, Claude or Gemini change their UI, the selectors in `extension/content/inject.js` need updating.
-- Detection is rule-based, so it catches known formats, not every secret.
+- Detection is rule-based: it catches known formats and labelled secrets, not every secret. A random password with no label around it will get through.
+- Typed text sits in the page until you press Send. Pasted text never does.
+- Restored values are shown in the page, which the site's own scripts can read, just as they could read what you typed. Turn restore off if that matters to you.
+- File uploads are not redacted yet.
 
 ---
 
@@ -119,6 +140,8 @@ Also see: [Midnight docs](https://docs.midnight.network) · [1AM wallet](https:/
 |---------|-------------|
 | `npm run dev` | App at http://localhost:3000 |
 | `npm test` | Conceal unit tests |
+| `npm run eval` | Score the engine against the labelled prompt set |
+| `npm run build:extension` | Bundle `lib/conceal` into `extension/content/conceal.js` |
 | `npm run compact` | Compile Compact (needs `compact` CLI) |
 | `npm run sync:assets` | ZK keys → `public/zk/kryptos-vault` |
 

@@ -1,13 +1,14 @@
 const enabledEl = document.getElementById("enabled");
 const redactSecretsEl = document.getElementById("redactSecrets");
 const redactPiiEl = document.getElementById("redactPii");
+const restoreEl = document.getElementById("restore");
 const siteEl = document.getElementById("site");
 const saveVaultBtn = document.getElementById("saveVault");
 const loadContextBtn = document.getElementById("loadContext");
 const dashBtn = document.getElementById("dashboard");
 
 const SECRETS = ["api_key", "jwt", "env", "connection_string", "private_key"];
-const PII = ["email", "phone", "ssn"];
+const PII = ["email", "phone", "ssn", "credit_card", "bank_account", "ip"];
 
 function updateStorage() {
   chrome.storage.sync.get(["kryptosConfig"], (res) => {
@@ -15,7 +16,12 @@ function updateStorage() {
     if (redactSecretsEl.checked) cats.push(...SECRETS);
     if (redactPiiEl.checked) cats.push(...PII);
 
-    const cfg = { ...(res.kryptosConfig || {}), enabled: enabledEl.checked, categories: cats };
+    const cfg = {
+      ...(res.kryptosConfig || {}),
+      enabled: enabledEl.checked,
+      restore: restoreEl.checked,
+      categories: cats,
+    };
     chrome.storage.sync.set({ kryptosConfig: cfg });
   });
 }
@@ -23,6 +29,7 @@ function updateStorage() {
 chrome.storage.sync.get(["kryptosConfig"], (res) => {
   const cfg = res.kryptosConfig || { enabled: true, categories: [...SECRETS, ...PII] };
   enabledEl.checked = cfg.enabled !== false;
+  restoreEl.checked = cfg.restore !== false;
   
   const cats = cfg.categories || [];
   redactSecretsEl.checked = SECRETS.some(s => cats.includes(s));
@@ -32,6 +39,7 @@ chrome.storage.sync.get(["kryptosConfig"], (res) => {
 enabledEl.addEventListener("change", updateStorage);
 redactSecretsEl.addEventListener("change", updateStorage);
 redactPiiEl.addEventListener("change", updateStorage);
+restoreEl.addEventListener("change", updateStorage);
 
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   const tab = tabs[0];

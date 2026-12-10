@@ -1,0 +1,61 @@
+{
+  "prompts": 100,
+  "labelled": 65,
+  "caught": 65,
+  "recall": 1,
+  "redactions": 65,
+  "falseAlarms": 0,
+  "precision": 1,
+  "cleanPrompts": 40,
+  "cleanTouched": 0,
+  "perKind": {
+    "api_key": {
+      "total": 18,
+      "caught": 18
+    },
+    "secret_assignment": {
+      "total": 10,
+      "caught": 10
+    },
+    "jwt": {
+      "total": 3,
+      "caught": 3
+    },
+    "bearer": {
+      "total": 1,
+      "caught": 1
+    },
+    "private_key": {
+      "total": 2,
+      "caught": 2
+    },
+    "connection_string": {
+      "total": 6,
+      "caught": 6
+    },
+    "email": {
+      "total": 6,
+      "caught": 6
+    },
+    "phone": {
+      "total": 8,
+      "caught": 8
+    },
+    "card": {
+      "total": 3,
+      "caught": 3
+    },
+    "bank_account": {
+      "total": 3,
+      "caught": 3
+    },
+    "ip": {
+      "total": 2,
+      "caught": 2
+    },
+    "gov_id": {
+      "total": 3,
+      "caught": 3
+    }
+  }
+}

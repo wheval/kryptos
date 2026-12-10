@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Local test page for the content script: npx serve extension, open /dev/harness.html -->
+<html>
+  <head><meta charset="utf-8" /><title>Kryptos harness</title></head>
+  <body style="font-family: system-ui; background:#111; color:#eee; padding:20px">
+    <div id="thread" style="min-height:120px; border:1px solid #333; padding:10px; margin-bottom:10px"></div>
+    <div id="prompt-textarea" contenteditable="true" style="border:1px solid #10a37f; padding:10px; min-height:60px"></div>
+    <button id="send" data-testid="send-button" style="position:fixed; bottom:10px">Send</button>
+    <script>
+      // Minimal chrome.* stub so the content script runs outside the extension.
+      const mem = {};
+      const listeners = [];
+      window.chrome = {
+        runtime: { lastError: null, onMessage: { addListener() {} } },
+        storage: {
+          sync: { get: (_k, cb) => cb({}), set() {} },
+          session: {
+            get: (keys, cb) => cb(Object.fromEntries(keys.map((k) => [k, mem[k]]))),
+            set: (obj) => Object.assign(mem, obj),
+          },
+          onChanged: { addListener: (fn) => listeners.push(fn) },
+        },
+      };
+      window.__kryptosMem = mem;
+      // Fake "model": echoes what it received, the way a chat UI renders a reply.
+      document.getElementById("send").addEventListener("click", () => {
+        const box = document.getElementById("prompt-textarea");
+        const sent = box.innerText;
+        const reply = document.createElement("p");
+        reply.textContent = "Model saw: " + sent;
+        document.getElementById("thread").appendChild(reply);
+        window.__lastSent = sent;
+        box.textContent = "";
+      });
+    </script>
+    <script src="../content/conceal.js"></script>
+    <script src="../content/inject.js"></script>
+  </body>
+</html>
