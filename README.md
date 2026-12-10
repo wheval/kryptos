@@ -41,7 +41,22 @@ The engine is one TypeScript module (`lib/conceal`), used by the web app and bun
 | v1 (hackathon) | 47/65 (72%) | 71% | 8/40 |
 | v2 | 65/65 (100%) | 100% | 0/40 |
 
-The v2 numbers are on the same set the rules were tuned against, so treat them as a regression check, not a real-world accuracy figure. An independent benchmark is next. Every fake secret in the corpus is generated at runtime, so the repo holds no real keys.
+Those numbers come from a set the rules were tuned against, so treat them as a regression check. For an honest figure, see below. Every fake secret in the corpus is generated at runtime, so the repo holds no real keys.
+
+### On data it has never seen
+
+Measured with [ai4privacy](https://huggingface.co/ai4privacy)'s labelled synthetic datasets (English validation splits). The `pii-masking-300k` set was held out: no detector was changed while looking at it. Data isn't included (non-commercial licence); see `eval/external.ts` for how to run it.
+
+| Held out: pii-masking-300k, 7,946 texts | Caught |
+|---|---|
+| Emails | 98.9% |
+| Phone numbers | 63.7% |
+| Government / social numbers | 55.7% |
+| IP addresses | 49.1% |
+| Passwords | 33.3% |
+| **Precision** (redactions that were really sensitive) | **97.5%** |
+
+So: when Kryptos redacts something, it's almost always right. It still misses a lot of unusually formatted phone numbers, IPv6 addresses, and passwords with no label next to them. It doesn't try to catch names, addresses or dates yet, which is the biggest gap.
 
 ## Install (developer mode)
 
@@ -141,6 +156,7 @@ Also see: [Midnight docs](https://docs.midnight.network) · [1AM wallet](https:/
 | `npm run dev` | App at http://localhost:3000 |
 | `npm test` | Conceal unit tests |
 | `npm run eval` | Score the engine against the labelled prompt set |
+| `npx tsx eval/external.ts <file>` | Score against an ai4privacy dataset you downloaded |
 | `npm run build:extension` | Bundle `lib/conceal` into `extension/content/conceal.js` |
 | `npm run compact` | Compile Compact (needs `compact` CLI) |
 | `npm run sync:assets` | ZK keys → `public/zk/kryptos-vault` |

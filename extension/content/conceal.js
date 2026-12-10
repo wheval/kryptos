@@ -14,7 +14,10 @@
       const g = opts.group ?? 0;
       const value = m[g];
       if (!value) continue;
-      if (opts.keep && !opts.keep(m, value)) continue;
+      if (opts.keep && !opts.keep(m, value)) {
+        rx.lastIndex = m.index + 1;
+        continue;
+      }
       const offset = g === 0 ? 0 : m[0].indexOf(value, groupOffsetHint(m, g));
       const start = m.index + Math.max(0, offset);
       out.push({ start, end: start + value.length, label, category });
@@ -117,6 +120,12 @@
         }
       });
       spans.push(
+        ...scan(t, /\b(?:pass(?:word|wd|phrase|code)?|pwd)\b\s*(?::|=|\bis\b)\s*["'`]?([^\s<"'`]{4,}?)["'`]?(?=[.,;]?(?:\s|<|$))/gi, "env", "SECRET", {
+          group: 1,
+          keep: (_m, v) => !isReference(v) && !/^(required|optional|reset|protected|manager|field|hash)$/i.test(v)
+        })
+      );
+      spans.push(
         ...scan(t, /\b(?:password|passcode|passphrase|pin)\s+(?:is|=)\s+["'`]?([^\s"'`]{4,}?)["'`]?(?=[\s.,;!?]*(?:\s|$))/gi, "env", "SECRET", {
           group: 1,
           keep: (_m, v) => !isReference(v)
@@ -127,7 +136,7 @@
   };
   var email = {
     category: "email",
-    find: (t) => scan(t, /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/g, "email", "EMAIL")
+    find: (t) => scan(t, new RegExp("(?<![\\p{L}\\p{N}._%+-])[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}-]+(?:\\.[\\p{L}\\p{N}-]+)*\\.\\p{L}{2,}(?![\\p{L}\\p{N}])", "gu"), "email", "EMAIL")
   };
   var PHONE_RE = new RegExp(
     "(?<![\\w+.\\-/])(?:" + [
@@ -141,9 +150,19 @@
     ].join("|") + ")(?![\\w.\\-/]?\\d)",
     "g"
   );
+  var LABELLED_PHONE_RE = /\b(?:phone|tel|telephone|mobile|cell|call|fax|whatsapp|contact|reach me)\b(?:\s*(?:no\.?|number|#|on|at))?[\s:.-]{0,4}((?:\+|\(|0)[\d().\s-]{6,20}\d)/gi;
   var phone = {
     category: "phone",
-    find: (t) => scan(t, PHONE_RE, "phone", "PHONE", { keep: (_m, v) => v.replace(/\D/g, "").length >= 10 })
+    find: (t) => [
+      ...scan(t, PHONE_RE, "phone", "PHONE", { keep: (_m, v) => v.replace(/\D/g, "").length >= 10 }),
+      ...scan(t, LABELLED_PHONE_RE, "phone", "PHONE", {
+        group: 1,
+        keep: (_m, v) => {
+          const n = v.replace(/\D/g, "").length;
+          return n >= 8 && n <= 15;
+        }
+      })
+    ]
   };
   function luhn(digits) {
     let sum = 0;
@@ -159,12 +178,24 @@
     }
     return sum % 10 === 0;
   }
+  function plausibleCard(d) {
+    const n = d.length;
+    if (/^4/.test(d)) return n === 13 || n === 16 || n === 19;
+    if (/^(5[1-5]|2(2[2-9][1-9]|2[3-9]|[3-6]|7[01]|720))/.test(d)) return n === 16;
+    if (/^3[47]/.test(d)) return n === 15;
+    if (/^(5061|650|507865)/.test(d)) return n >= 16 && n <= 19;
+    if (/^(6011|64[4-9]|65)/.test(d)) return n >= 16 && n <= 19;
+    if (/^35(2[89]|[3-8])/.test(d)) return n >= 16 && n <= 19;
+    if (/^3(0[0-5]|[689])/.test(d)) return n >= 14 && n <= 19;
+    if (/^62/.test(d)) return n >= 16 && n <= 19;
+    return false;
+  }
   var card = {
     category: "credit_card",
     find: (t) => scan(t, /(?<![\d-])[2-6]\d{3}(?:[ -]?\d{2,6}){2,4}(?![\d-])/g, "credit_card", "CARD", {
       keep: (_m, v) => {
         const d = v.replace(/\D/g, "");
-        return d.length >= 13 && d.length <= 19 && luhn(d);
+        return plausibleCard(d) && luhn(d);
       }
     })
   };
