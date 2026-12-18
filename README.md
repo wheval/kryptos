@@ -24,7 +24,7 @@ Built at a hackathon in July 2026. I've used it every day since.
 
 - **It runs entirely in the page.** A content script finds the site's text box and rewrites the prompt when you press Enter or Send. Nothing goes to a Kryptos server, and no API key is needed.
 - **It uses numbered placeholders** (`[KRYPTOS:API_KEY_1]`), so the model can still follow your question without seeing the value.
-- **The popup has two switches.** It turns Kryptos on or off and switches secrets and personal data separately. The green badge in the page shows whether it's on.
+- **The popup has an on/off switch** and separate switches for secrets and personal data. The green badge in the page shows whether it's on.
 - **The web dashboard adds profiles ("Ciphers")** for different situations: Everyday, Work & business, Sensitive (health, legal, finance) and Builder, plus a custom word list for client names or project codenames.
 - **The rules are tested** with Vitest (`npm test`).
 
